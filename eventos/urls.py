@@ -3,7 +3,8 @@ from . import views
 
 urlpatterns = [
     #Eventos
-    path("", views.lista_eventos, name="lista_eventos"),
+    path("", views.inicio, name="inicio"),
+    path("eventos/", views.lista_eventos, name="lista_eventos"),
     path("crear/",views.crear_evento, name="crear_eventos"),
     path("resumenes/", views.lista_resumenes_eventos, name="lista_resumenes_eventos"),
     path("<int:pk>/", views.detalle_evento, name="detalle_eventos"),
