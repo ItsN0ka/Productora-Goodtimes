@@ -1,0 +1,84 @@
+{% extends "eventos/base.html" %}
+{% load static %}
+
+{% block titulo %}Productora de eventos{% endblock %}
+{% block clase_contenido %}inicio-main{% endblock %}
+
+{% block estilos %}
+  <link href="{% static 'css/inicio.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block contenido %}
+  <section class="inicio-hero" aria-labelledby="presentacion">
+    <img class="inicio-hero-photo" src="{% static 'img/portada-goodtimes.jpg' %}" width="1800" height="1200"
+         alt="" fetchpriority="high">
+    <div class="layout-shell inicio-hero-inner">
+      <p class="inicio-rubro">Productora de experiencias</p>
+      <h1 id="presentacion">Hacemos que <em>todo suceda.</em></h1>
+      <p class="inicio-intro">Diseñamos y producimos eventos, desde la primera idea hasta el último aplauso.</p>
+      <a href="{% url 'crear_cotizacion' %}" class="btn inicio-cta">Cotizar un evento <span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+
+  <section id="servicios" tabindex="-1" class="layout-shell inicio-seccion" aria-labelledby="servicios-titulo">
+    <header class="inicio-seccion-titulo">
+      <h2 id="servicios-titulo">Nuestros servicios</h2>
+      <p>Planificamos la experiencia y coordinamos la producción técnica en un mismo equipo.</p>
+    </header>
+    <div class="inicio-servicios">
+      <article class="inicio-servicio">
+        <h3>Producción integral</h3>
+        <p>Planificación, coordinación y ejecución de principio a fin.</p>
+      </article>
+      <article class="inicio-servicio">
+        <h3>Audio e iluminación</h3>
+        <p>Sonido e iluminación para que cada momento se escuche y se vea bien.</p>
+      </article>
+      <article class="inicio-servicio">
+        <h3>Escenografía</h3>
+        <p>Montaje y ambientación a medida del espacio y del evento.</p>
+      </article>
+      <article class="inicio-servicio">
+        <h3>Experiencias de marca</h3>
+        <p>Activaciones y encuentros que acercan tu marca a su público.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="nosotros" tabindex="-1" class="inicio-equipo" aria-labelledby="nosotros-titulo">
+    <div class="layout-shell inicio-equipo-grid">
+      <div>
+        <h2 id="nosotros-titulo">Un equipo para todo el evento</h2>
+        <p>Reunimos creatividad y producción técnica. Te acompañamos desde la planificación hasta el montaje y la coordinación en terreno.</p>
+      </div>
+      <img src="{% static 'img/recepcion-jardin.webp' %}" width="900" height="1350"
+           alt="Una mesa preparada para una recepción al aire libre" loading="lazy">
+    </div>
+  </section>
+
+  <section id="contacto" tabindex="-1" class="layout-shell inicio-seccion" aria-labelledby="contacto-titulo">
+    <div class="inicio-contacto">
+      <div>
+        <h2 id="contacto-titulo">Hablemos de tu evento</h2>
+        <p>Cuéntanos la fecha, el lugar y lo que tienes en mente para que podamos preparar una propuesta.</p>
+      </div>
+      <a href="{% url 'crear_cotizacion' %}" class="btn btn-primary">Solicitar cotización <span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+{% endblock %}
+
+{% block pie %}
+  <footer class="inicio-pie">
+    <div class="layout-shell inicio-pie-inner">
+      <a href="{% url 'inicio' %}" class="brand">
+        <span class="brand-mark" aria-hidden="true">✳</span>
+        <span class="brand-wordmark">GoodTimes <small>Productora</small></span>
+      </a>
+      <a href="https://www.instagram.com/goodtimes_arica/">Instagram <span aria-hidden="true">↗</span></a>
+    </div>
+  </footer>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/inicio.js' %}"></script>
+{% endblock %}

@@ -17,7 +17,9 @@ from registro.models import Perfil
 from .decorators import administrador_required
 from cotizaciones.models import SolicitudCotizacion
 
-# Create your views here.
+def inicio(request):
+    return render(request, "eventos/inicio.html")
+
 #Evento
 @administrador_required
 def lista_eventos(request):
