@@ -1,15 +1,35 @@
 {% extends "eventos/base.html" %}
-{% block contenido %}
-<h1>{{accion}} Cotización</h1>
-<form method="POST">
-  {% csrf_token %}
-  <!-- carga las etiquetas  -->
-    {% load crispy_forms_tags %}
-    <!-- renderizar el formulario enviado desde la vista, 
-     crispy hace todo -->
-    {{ form|crispy }}
-     <button type="submit" class="btn btn-primary">Enviar solicitud</button>
-  <a href="{% url 'mis_cotizaciones' %}" class="btn btn-secondary">Cancelar</a>
-</form>
+{% load crispy_forms_tags %}
 
+{% block titulo %}{{ accion }} cotización{% endblock %}
+
+{% block contenido %}
+  <header class="page-heading page-hero">
+    <div>
+      <a class="back-link" href="{% url 'mis_cotizaciones' %}"><span aria-hidden="true">←</span> Mis cotizaciones</a>
+      <h1>{{ accion }} cotización</h1>
+      <p>Cuéntanos qué tienes en mente para que podamos preparar tu propuesta.</p>
+    </div>
+  </header>
+  <div class="quote-layout">
+    <aside class="surface detail-panel quote-aside" aria-labelledby="antes-de-empezar">
+      <h2 id="antes-de-empezar">Antes de empezar</h2>
+      <p>Ten a mano la fecha, el lugar y una estimación de los asistentes.</p>
+      <p>Usa el comentario para indicar si necesitas sonido, luces, montaje u otros servicios.</p>
+      <p>Puedes seguir el estado desde <a href="{% url 'mis_cotizaciones' %}">Mis cotizaciones</a>.</p>
+    </aside>
+    <section class="surface detail-panel" aria-labelledby="datos-cotizacion">
+      <h2 id="datos-cotizacion">Datos del evento</h2>
+      <form method="post" class="editor-form">
+        {% csrf_token %}
+        <div class="quote-fields">
+          {{ form|crispy }}
+        </div>
+        <div class="action-row">
+          <button type="submit" class="btn btn-primary">Enviar solicitud</button>
+          <a href="{% url 'mis_cotizaciones' %}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+      </form>
+    </section>
+  </div>
 {% endblock %}
