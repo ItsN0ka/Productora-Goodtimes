@@ -1,52 +1,32 @@
-{% extends "eventos/base.html" %} 
-{% block titulo %}Detalle del evento{%endblock %} 
+{% extends "eventos/base_administrador.html" %}
+
+{% block titulo %}Detalle del evento{% endblock %}
+
 {% block contenido %}
-<div class="card shadow-sm">
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <h1 class="h3 mb-0">{{ evento.nombre }}</h1>
-    <span class="badge text-bg-secondary">
-      {{ evento.get_estado_display }}
-    </span>
+  <header class="page-heading page-hero">
+    <div>
+      <a class="back-link" href="{% url 'lista_eventos' %}"><span aria-hidden="true">←</span> Eventos</a>
+      <h1>{{ evento.nombre }}</h1>
+    </div>
+    <div class="button-group">{% include "eventos/estado.html" with objeto=evento only %}
+      <a href="{% url 'editar_evento' evento.pk %}" class="btn btn-primary">Editar evento</a>
+      <a href="{% url 'eliminar_eventos' evento.pk %}" class="btn btn-outline-danger">Eliminar evento</a></div>
+  </header>
+
+  <section class="surface detail-panel">
+      <h2>Datos del evento</h2>
+      <dl class="facts">
+        <div><dt>Tipo</dt><dd>{{ evento.tipo }}</dd></div>
+        <div><dt>Fecha</dt><dd>{{ evento.fecha|date:"d/m/Y" }}</dd></div>
+        <div><dt>Hora</dt><dd>{{ evento.hora|default:"Sin hora definida" }}</dd></div>
+        <div><dt>Lugar</dt><dd>{{ evento.lugar }}</dd></div>
+        <div class="fact-wide"><dt>Descripción</dt><dd>{{ evento.descripcion|default:"Sin descripción"|linebreaksbr }}</dd></div>
+      </dl>
+    </section>
+
+  <div class="section-grid">
+    {% include "eventos/servicios/servicios.html" %}
+    {% include "eventos/implementos/implementos.html" %}
+    {% include "eventos/trabajadores/trabajadores.html" %}
   </div>
-
-  {% include "eventos/servicios/servicios.html" %}
-  {% include "eventos/implementos/implementos.html" %}
-  {% include "eventos/trabajadores/trabajadores.html" %}
-
-  <div class="card-body">
-    <dl class="row mb-0">
-      <dt class="col-sm-3">Tipo</dt>
-      <dd class="col-sm-9">{{ evento.tipo }}</dd>
-
-      <dt class="col-sm-3">Fecha</dt>
-      <dd class="col-sm-9">{{ evento.fecha|date:"d/m/Y" }}</dd>
-
-      <dt class="col-sm-3">Hora</dt>
-      <dd class="col-sm-9">{{ evento.hora|default:"Sin hora definida" }}</dd>
-
-      <dt class="col-sm-3">Lugar</dt>
-      <dd class="col-sm-9">{{ evento.lugar }}</dd>
-
-      <dt class="col-sm-3">Descripción</dt>
-      <dd class="col-sm-9">
-        {{ evento.descripcion|default:"Sin descripción" }}
-      </dd>
-    </dl>
-  </div>
-
-  <div class="card-footer d-flex gap-2">
-    <a href="{% url 'lista_eventos' %}" class="btn btn-outline-secondary">
-      Volver
-    </a>
-    <a href="{% url 'editar_evento' evento.pk %}" class="btn btn-primary">
-      Editar evento
-    </a>
-    <a
-      href="{% url 'eliminar_eventos' evento.pk %}"
-      class="btn btn-outline-danger"
-    >
-      Eliminar evento
-    </a>
-  </div>
-</div>
 {% endblock %}

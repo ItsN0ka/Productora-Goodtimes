@@ -1,32 +1,22 @@
-{% extends "eventos/base.html" %}
+{% extends "eventos/base_administrador.html" %}
 
 {% block titulo %}Eliminar evento{% endblock %}
 
 {% block contenido %}
-<div class="row justify-content-center">
-    <div class="col-lg-7">
-        <div class="card border-danger shadow-sm">
-            <div class="card-body">
-                <h1 class="h3 text-danger">Eliminar evento</h1>
-
-                <p>
-                    ¿Seguro que quieres eliminar
-                    <strong>{{ evento.nombre }}</strong>?
-                </p>
-
-                <form method="post">
-                    {% csrf_token %}
-
-                    <button type="submit" class="btn btn-danger">
-                        Sí, eliminar
-                    </button>
-                    <a href="{% url 'detalle_eventos' evento.pk %}"
-                       class="btn btn-outline-secondary">
-                        Cancelar
-                    </a>
-                </form>
-            </div>
+  <article class="editor confirmation">
+    <header class="editor-header">
+      <a class="back-link" href="{% url 'detalle_eventos' evento.pk %}"><span aria-hidden="true">←</span> Detalle del evento</a>
+      <h1>Eliminar evento</h1>
+    </header>
+    <div class="editor-body">
+      <p>¿Seguro que quieres eliminar <strong>{{ evento.nombre }}</strong>?</p>
+      <form method="post" class="editor-form">
+        {% csrf_token %}
+        <div class="action-row">
+          <button type="submit" class="btn btn-danger">Sí, eliminar</button>
+          <a href="{% url 'detalle_eventos' evento.pk %}" class="btn btn-outline-secondary">Cancelar</a>
         </div>
+      </form>
     </div>
-</div>
+  </article>
 {% endblock %}
