@@ -1,16 +1,15 @@
-{% extends "eventos/base.html" %}
+{% extends "registro/acceso_base.html" %}
 {% load crispy_forms_tags %}
 
-{% block contenido %}
-<div class="container mt-5 col-md-4">
-  <h2 class="mb-4 text-center">Iniciar Sesión</h2>
-  <form method="post">
+{% block titulo %}Iniciar Sesión{% endblock %}
+{% block encabezado_acceso %}Iniciar Sesión{% endblock %}
+
+{% block formulario_acceso %}
+  <form method="post" class="auth-form">
     {% csrf_token %}
+    {% if destino %}<input type="hidden" name="next" value="{{ destino }}">{% endif %}
     {{ form|crispy }}
-    <button type="submit" class="btn btn-primary w-100 mt-2">Ingresar</button>
+    <button type="submit" class="btn btn-primary w-100">Ingresar</button>
   </form>
-  <div class="mt-3 text-center">
-    <p>¿No tienes cuenta? <a href="{% url 'registro' %}">Regístrate aquí</a></p>
-  </div>
-</div>
+  <p class="auth-switch">¿Todavía no tienes una cuenta? <a href="{% url 'registro' %}{% if destino %}?next={{ destino|urlencode:'' }}{% endif %}">Regístrate aquí</a></p>
 {% endblock %}
