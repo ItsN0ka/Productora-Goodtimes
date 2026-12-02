@@ -1,0 +1,78 @@
+{% extends "eventos/base.html" %}
+{% load static %}
+
+{% block clase_cuerpo %}admin-shell{% endblock %}
+{% block clase_contenedor %}admin-main{% endblock %}
+
+{% block estilos %}
+  <link href="{% static 'css/administracion.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block encabezado %}
+  {% url 'lista_solicitudes' as solicitudes_url %}
+  {% with ruta=request.resolver_match.url_name %}
+    <aside class="offcanvas-lg offcanvas-start admin-sidebar" tabindex="-1" id="menuAdministracion"
+           aria-labelledby="tituloMenuAdministracion">
+      <div class="admin-sidebar-inner">
+        <div class="admin-sidebar-head">
+          <a class="brand admin-brand" href="{% url 'panel_administrador' %}">
+            <span class="brand-mark" aria-hidden="true">✳</span>
+            <span class="brand-wordmark">GoodTimes <small>Productora</small></span>
+          </a>
+          <h2 class="visually-hidden" id="tituloMenuAdministracion">Menú de administración</h2>
+          <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas"
+                  data-bs-target="#menuAdministracion" aria-label="Cerrar menú"></button>
+        </div>
+
+        <nav class="admin-nav" aria-label="Administración de GoodTimes">
+          <a href="{% url 'panel_administrador' %}" class="admin-nav-link"
+             {% if ruta == 'panel_administrador' %}aria-current="page"{% endif %}>
+            <span class="admin-nav-icon" aria-hidden="true">▦</span> Resumen
+          </a>
+          <a href="{% url 'lista_eventos' %}" class="admin-nav-link{% if ruta != 'panel_administrador' and 'resumen' not in ruta and solicitudes_url not in request.path %} is-active{% endif %}"
+             {% if ruta == 'lista_eventos' %}aria-current="page"{% endif %}>
+            <span class="admin-nav-icon" aria-hidden="true">▣</span> Eventos
+          </a>
+          <a href="{{ solicitudes_url }}" class="admin-nav-link{% if solicitudes_url in request.path %} is-active{% endif %}"
+             {% if ruta == 'lista_solicitudes' %}aria-current="page"{% endif %}>
+            <span class="admin-nav-icon" aria-hidden="true">▤</span> Cotizaciones
+          </a>
+          <a href="{% url 'lista_resumenes_eventos' %}" class="admin-nav-link{% if 'resumen' in ruta %} is-active{% endif %}"
+             {% if ruta == 'lista_resumenes_eventos' %}aria-current="page"{% endif %}>
+            <span class="admin-nav-icon" aria-hidden="true">▥</span> Informes
+          </a>
+        </nav>
+
+        <div class="admin-sidebar-footer">
+          <a class="admin-public-link" href="{% url 'inicio' %}"><span aria-hidden="true">←</span> Ver sitio público</a>
+          <div class="admin-account">
+            <span class="account-avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
+            <div class="admin-account-details">
+              <strong>{{ user.get_full_name|default:user.username }}</strong>
+              <a href="{% url 'cerrar_sesion' %}">Cerrar sesión</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <header class="admin-topbar">
+      <div class="admin-topbar-heading">
+        <button class="admin-menu-toggle d-lg-none" type="button" data-bs-toggle="offcanvas"
+                data-bs-target="#menuAdministracion" aria-controls="menuAdministracion"
+                aria-label="Abrir menú de administración">
+          <span class="admin-menu-icon" aria-hidden="true"></span>
+        </button>
+        <div>
+          <p class="admin-topbar-title">Administración GoodTimes</p>
+          <time datetime="{% now 'Y-m-d' %}">{% now "j \d\e F \d\e Y" %}</time>
+        </div>
+      </div>
+      {% if ruta != "crear_eventos" %}
+        <a class="btn btn-primary btn-sm admin-new-event" href="{% url 'crear_eventos' %}">
+          <span aria-hidden="true">+</span> Nuevo evento
+        </a>
+      {% endif %}
+    </header>
+  {% endwith %}
+{% endblock %}
