@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
-from django.db.models import ProtectedError
+from django.utils import timezone
+from django.db.models import ProtectedError, Count, Q
 from django.db.models import Sum
 from .models import Evento, DetalleEvento, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador
 from .forms import (
@@ -22,18 +23,55 @@ def inicio(request):
 
 #Evento
 @administrador_required
+def panel_administrador(request):
+    hoy = timezone.localdate()
+    inicio_mes = hoy.replace(day=1)
+    eventos_mes = Evento.objects.filter(
+        fecha__year=inicio_mes.year, fecha__month=inicio_mes.month,
+    ).exclude(estado=Evento.Estado.CANCELADO).aggregate(
+        total=Count("pk"),
+        realizados=Count("pk", filter=Q(estado=Evento.Estado.REALIZADO)),
+    )
+    proximos = Evento.objects.filter(
+        fecha__gte=hoy, estado__in=[Evento.Estado.PENDIENTE, Evento.Estado.CONFIRMADO],
+    )
+    recientes = Evento.objects.filter(
+        Q(fecha__lt=hoy) | Q(fecha=hoy, estado=Evento.Estado.REALIZADO),
+    ).order_by("-fecha", "-hora", "-pk")
+    solicitudes_por_preparar = SolicitudCotizacion.objects.filter(estado="PEN").filter(
+        Q(cotizacion__isnull=True) | Q(cotizacion__estado="BOR"),
+    ).count()
+
+    return render(
+        request,
+        "eventos/evento/panel.html",
+        {
+            "hoy": hoy,
+            "eventos_mes": eventos_mes,
+            "proximos_eventos": proximos.order_by("fecha", "hora", "pk")[:4],
+            "confirmados_proximos": proximos.filter(estado=Evento.Estado.CONFIRMADO).count(),
+            "eventos_recientes": recientes[:5],
+            "solicitudes_por_preparar": solicitudes_por_preparar,
+        },
+    )
+
+@administrador_required
 def lista_eventos(request):
     eventos = Evento.objects.order_by("fecha")
     solicitudes_cotizacion = SolicitudCotizacion.objects.select_related(
         "cliente",
         "cotizacion",
     ).order_by("-created_at")
+    eventos_confirmados = sum(evento.estado == Evento.Estado.CONFIRMADO for evento in eventos)
+    solicitudes_pendientes = sum(solicitud.estado == "PEN" for solicitud in solicitudes_cotizacion)
     return render(
         request,
         "eventos/evento/evento_list.html",
         {
             "eventos": eventos,
             "solicitudes_cotizacion": solicitudes_cotizacion,
+            "eventos_confirmados": eventos_confirmados,
+            "solicitudes_pendientes": solicitudes_pendientes,
         },
     )
 
