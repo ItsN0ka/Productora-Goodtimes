@@ -1,3 +1,5 @@
+from collections import Counter
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import Http404
 from django.contrib import messages
@@ -44,7 +46,7 @@ def _fecha_disponible(fecha, hora, magnitud, excluir_pk=None):
 
 
 #COTIZACIONES DEL CLIENTE
-@login_required
+@login_required(login_url="iniciar_sesion")
 def crear_cotizacion(request):
     form = SolicitudCotizacionForm(request.POST or None)
     if request.method == 'POST':
@@ -65,11 +67,20 @@ def crear_cotizacion(request):
     #sino se renderiza al formulario de la cotizacion
     return render(request, 'cotizaciones/cliente/cotizacion_form.html', {'form': form, 'accion': 'Solicitar'})
 
-@login_required
+@login_required(login_url="iniciar_sesion")
 def mis_cotizaciones(request):
     #el cliente solo ve sus propias cotizaciones
     cotizaciones = SolicitudCotizacion.objects.filter(cliente=request.user).order_by('-created_at')
-    return render(request, 'cotizaciones/cliente/mis_cotizaciones.html', {'cotizaciones': cotizaciones})
+    conteo_estados = Counter(cotizacion.estado for cotizacion in cotizaciones)
+    return render(
+        request,
+        "cotizaciones/cliente/mis_cotizaciones.html",
+        {
+            "cotizaciones": cotizaciones,
+            "solicitudes_pendientes": conteo_estados["PEN"],
+            "solicitudes_aceptadas": conteo_estados["ACE"],
+        },
+    )
 
 @login_required(login_url="iniciar_sesion")
 def detalle_cotizacion(request, pk):
