@@ -1,104 +1,104 @@
-{% extends "eventos/base.html" %}
+{% extends "eventos/base_administrador.html" %}
 {% load crispy_forms_tags %}
 
 {% block titulo %}Preparar cotización{% endblock %}
 
 {% block contenido %}
-<h1 class="h3 mb-4">Preparar cotización</h1>
+  <header class="page-heading page-hero">
+    <div>
+      <a class="back-link" href="{% url 'lista_solicitudes' %}"><span aria-hidden="true">←</span> Solicitudes de cotización</a>
+      <h1>Preparar cotización</h1>
+      <p>{{ solicitud.nombre_evento }}</p>
+    </div>
+    <div class="button-group">{% if cotizacion %}{% include "eventos/estado.html" with objeto=cotizacion only %}{% else %}{% include "eventos/estado.html" with objeto=solicitud only %}{% endif %}</div>
+  </header>
+  <section class="surface detail-panel">
+      <h2>Datos de la solicitud</h2>
+      <dl class="facts">
+        <div><dt>Cliente</dt><dd>{{ solicitud.cliente.username }}</dd></div>
+        <div><dt>Tipo</dt><dd>{{ solicitud.tipo_evento }}</dd></div>
+        <div><dt>Fecha y hora</dt><dd>{{ solicitud.fecha|date:"d/m/Y" }} · {{ solicitud.hora|time:"H:i" }}</dd></div>
+        <div><dt>Lugar</dt><dd>{{ solicitud.lugar }}</dd></div>
+        <div><dt>Asistentes</dt><dd>{{ solicitud.cantidad_asistencia }}</dd></div>
+        <div class="fact-wide"><dt>Comentario</dt><dd>{{ solicitud.comentario|default:"Sin comentario"|linebreaksbr }}</dd></div>
+      </dl>
+    </section>
 
-<div class="card mb-4">
-  <div class="card-body">
-    <h2 class="h5">{{ solicitud.nombre_evento }}</h2>
-    <p>Cliente: {{ solicitud.cliente.username }}</p>
-    <p>Tipo: {{ solicitud.tipo_evento }}</p>
-    <p>Fecha: {{ solicitud.fecha|date:"d/m/Y" }} — {{ solicitud.hora|time:"H:i" }}</p>
-    <p>Lugar: {{ solicitud.lugar }}</p>
-    <p>Asistentes: {{ solicitud.cantidad_asistencia }}</p>
-    <p class="mb-0">Comentario: {{ solicitud.comentario|default:"Sin comentario" }}</p>
-  </div>
-</div>
+  {% if not cotizacion %}
+    <section class="surface detail-panel">
+      <h2>Propuesta</h2>
+      <p>Crea un borrador para agregar los servicios e implementos de la cotización.</p>
+      <form method="post">
+        {% csrf_token %}
+        <button type="submit" name="iniciar" class="btn btn-primary">Comenzar preparación</button>
+      </form>
+    </section>
+  {% else %}
+    <section class="surface detail-panel">
+      <h2>Detalles de la propuesta</h2>
+      <form method="post">
+        {% csrf_token %}
+        {{ form|crispy }}
+        <button type="submit" name="guardar_descripcion" class="btn btn-outline-primary">Guardar descripción</button>
+      </form>
+    </section>
 
-{% if not cotizacion %}
-  <form method="post" class="card card-body">
-    {% csrf_token %}
-    <p>Primero crea un borrador. Luego podrás ir agregando, editando o quitando servicios e implementos, uno por vez.</p>
-    <button type="submit" name="iniciar" class="btn btn-primary">Comenzar preparación</button>
-  </form>
-{% else %}
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="h4 mb-0">Detalles de la propuesta</h2>
-    {% if cotizacion.estado == 'REC' %}
-      <span class="badge text-bg-danger">{{ cotizacion.get_estado_display }}</span>
-    {% elif cotizacion.estado == 'ACE' %}
-      <span class="badge text-bg-success">{{ cotizacion.get_estado_display }}</span>
-    {% else %}
-      <span class="badge text-bg-secondary">{{ cotizacion.get_estado_display }}</span>
-    {% endif %}
-  </div>
+    <div class="section-grid">
+      <section class="surface detail-panel">
+        <h2>Servicios de la cotización</h2>
+        <ul class="record-list">
+          {% for detalle in servicios_cotizados %}
+            <li>
+              <strong>{{ detalle.servicio.nombre }}</strong>
+              <span class="record-meta">Precio acordado ${{ detalle.precio_acordado|floatformat:2 }}</span>
+              <div class="button-group record-actions">
+                <a href="{% url 'editar_detalle_cotizacion' solicitud.pk 'servicio' detalle.pk %}" class="btn btn-outline-primary btn-sm">Editar</a>
+                <a href="{% url 'eliminar_detalle_cotizacion' solicitud.pk 'servicio' detalle.pk %}" class="btn btn-outline-danger btn-sm">Quitar de la cotización</a>
+              </div>
+            </li>
+          {% empty %}
+            <li class="empty-state">Todavía no hay servicios en la cotización.</li>
+          {% endfor %}
+        </ul>
 
-  <form method="post" class="card card-body mb-4">
-    {% csrf_token %}
-    {{ form|crispy }}
-    <button type="submit" name="guardar_descripcion" class="btn btn-outline-primary">Guardar descripción</button>
-  </form>
+        <form method="post" action="{% url 'agregar_servicio_cotizacion' solicitud.pk %}" class="inline-form">
+          {% csrf_token %}
+          {{ form_servicio|crispy }}
+          <button type="submit" class="btn btn-primary">Agregar servicio</button>
+        </form>
+      </section>
+      <section class="surface detail-panel">
+        <h2>Implementos de la cotización</h2>
+        <ul class="record-list">
+          {% for detalle in implementos_cotizados %}
+            <li>
+              <strong>{{ detalle.implemento.nombre }}</strong>
+              <span class="record-meta">Cantidad {{ detalle.cantidad }}</span>
+              <div class="button-group record-actions">
+                <a href="{% url 'editar_detalle_cotizacion' solicitud.pk 'implemento' detalle.pk %}" class="btn btn-outline-primary btn-sm">Editar</a>
+                <a href="{% url 'eliminar_detalle_cotizacion' solicitud.pk 'implemento' detalle.pk %}" class="btn btn-outline-danger btn-sm">Quitar de la cotización</a>
+              </div>
+            </li>
+          {% empty %}
+            <li class="empty-state">Todavía no hay implementos en la cotización.</li>
+          {% endfor %}
+        </ul>
 
-  <section class="mb-4">
-    <h2 class="h4">Servicios de la cotización</h2>
-    {% if servicios_cotizados %}
-      <ul class="list-group mb-3">
-        {% for detalle in servicios_cotizados %}
-          <li class="list-group-item">
-            <p class="mb-2">{{ detalle.servicio.nombre }} — Precio acordado: ${{ detalle.precio_acordado|floatformat:2 }}</p>
-            <a href="{% url 'editar_detalle_cotizacion' solicitud.pk 'servicio' detalle.pk %}" class="btn btn-sm btn-outline-primary">Editar</a>
-            <a href="{% url 'eliminar_detalle_cotizacion' solicitud.pk 'servicio' detalle.pk %}" class="btn btn-sm btn-outline-danger">Quitar de la cotización</a>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="text-muted">Todavía no agregas servicios.</p>
-    {% endif %}
+        <form method="post" action="{% url 'agregar_implemento_cotizacion' solicitud.pk %}" class="inline-form">
+          {% csrf_token %}
+          {{ form_implemento|crispy }}
+          <button type="submit" class="btn btn-primary">Agregar implemento</button>
+        </form>
+      </section>
+    </div>
 
-    <form method="post" action="{% url 'agregar_servicio_cotizacion' solicitud.pk %}" class="card card-body">
-      {% csrf_token %}
-      {{ form_servicio|crispy }}
-      <button type="submit" class="btn btn-primary">Agregar servicio</button>
-    </form>
-  </section>
-
-  <section class="mb-4">
-    <h2 class="h4">Implementos de la cotización</h2>
-    {% if implementos_cotizados %}
-      <ul class="list-group mb-3">
-        {% for detalle in implementos_cotizados %}
-          <li class="list-group-item">
-            <p class="mb-2">{{ detalle.implemento.nombre }} — Cantidad: {{ detalle.cantidad }}</p>
-            <a href="{% url 'editar_detalle_cotizacion' solicitud.pk 'implemento' detalle.pk %}" class="btn btn-sm btn-outline-primary">Editar</a>
-            <a href="{% url 'eliminar_detalle_cotizacion' solicitud.pk 'implemento' detalle.pk %}" class="btn btn-sm btn-outline-danger">Quitar de la cotización</a>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="text-muted">Todavía no agregas implementos.</p>
-    {% endif %}
-
-    <form method="post" action="{% url 'agregar_implemento_cotizacion' solicitud.pk %}" class="card card-body">
-      {% csrf_token %}
-      {{ form_implemento|crispy }}
-      <button type="submit" class="btn btn-primary">Agregar implemento</button>
-    </form>
-  </section>
-
-  <div class="alert alert-success d-flex justify-content-between">
-    <strong>Total de servicios</strong>
-    <strong>${{ cotizacion.precio|floatformat:2 }}</strong>
-  </div>
-
-  <div class="d-flex gap-2">
-    <form method="post" action="{% url 'enviar_cotizacion' solicitud.pk %}">
-      {% csrf_token %}
-      <button type="submit" class="btn btn-success">Enviar cotización al cliente</button>
-    </form>
-    <a href="{% url 'lista_eventos' %}" class="btn btn-secondary">Volver</a>
-  </div>
-{% endif %}
+    <div class="price-total"><strong>Total de servicios</strong><strong>${{ cotizacion.precio|floatformat:2 }}</strong></div>
+    <div class="action-row">
+      <form method="post" action="{% url 'enviar_cotizacion' solicitud.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary">Enviar cotización al cliente</button>
+      </form>
+      <a href="{% url 'lista_eventos' %}" class="btn btn-outline-secondary">Volver a eventos</a>
+    </div>
+  {% endif %}
 {% endblock %}
