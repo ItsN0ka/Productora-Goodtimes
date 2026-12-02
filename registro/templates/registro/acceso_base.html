@@ -1,0 +1,16 @@
+{% extends "eventos/base.html" %}
+{% load static %}
+
+{% block clase_contenido %}auth-main{% endblock %}
+
+{% block contenido %}
+  <div class="auth-layout">
+    <div class="auth-panel">
+      <h1>{% block encabezado_acceso %}{% endblock %}</h1>
+      {% block formulario_acceso %}{% endblock %}
+    </div>
+    <div class="auth-photo" aria-hidden="true">
+      <img src="{% static 'img/recepcion-jardin.webp' %}" width="900" height="1350" alt="">
+    </div>
+  </div>
+{% endblock %}
