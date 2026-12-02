@@ -1,0 +1,111 @@
+{% extends "eventos/base_administrador.html" %}
+
+{% block titulo %}Resumen de administración{% endblock %}
+
+{% block contenido %}
+  <header class="admin-dashboard-heading">
+    <p>Hola, {{ user.first_name|default:user.username }}</p>
+    <h1>Resumen de la productora</h1>
+  </header>
+
+  <dl class="admin-metrics" aria-label="Indicadores de la productora">
+    <div class="admin-metric admin-metric-featured">
+      <dt>Eventos este mes</dt>
+      <dd class="admin-metric-value">{{ eventos_mes.total }}</dd>
+      <dd>{{ hoy|date:"F Y"|capfirst }} · {{ eventos_mes.realizados }} realizados</dd>
+    </div>
+    <div class="admin-metric">
+      <dt>Eventos confirmados por venir</dt>
+      <dd class="admin-metric-value">{{ confirmados_proximos }}</dd>
+      <dd>A partir de hoy</dd>
+    </div>
+    <div class="admin-metric">
+      <dt>Solicitudes por preparar</dt>
+      <dd class="admin-metric-value">{{ solicitudes_por_preparar }}</dd>
+      <dd><a href="{% url 'lista_solicitudes' %}">Ver cotizaciones <span aria-hidden="true">→</span></a></dd>
+    </div>
+  </dl>
+
+  <div class="admin-dashboard-grid">
+    <section class="admin-panel" aria-labelledby="eventos-recientes">
+      <header class="admin-panel-heading">
+        <div>
+          <h2 id="eventos-recientes">Eventos recientes</h2>
+          <p>Últimos eventos por fecha</p>
+        </div>
+        <a href="{% url 'lista_eventos' %}">Ver todos <span aria-hidden="true">→</span></a>
+      </header>
+
+      {% if eventos_recientes %}
+        <div class="table-responsive">
+          <table class="table admin-recent-table">
+            <thead>
+              <tr>
+                <th scope="col">Evento</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Estado</th>
+                <th scope="col"><span class="visually-hidden">Detalle</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for evento in eventos_recientes %}
+                <tr>
+                  <th scope="row">
+                    <strong>{{ evento.nombre }}</strong>
+                    <small>{{ evento.tipo }} · {{ evento.lugar }}</small>
+                  </th>
+                  <td><time datetime="{{ evento.fecha|date:'Y-m-d' }}">{{ evento.fecha|date:"d M Y" }}</time></td>
+                  <td>{% include "eventos/estado.html" with objeto=evento only %}</td>
+                  <td>
+                    <a class="admin-row-link" href="{% url 'detalle_eventos' evento.pk %}"
+                       aria-label="Ver evento {{ evento.nombre }}"><span aria-hidden="true">→</span></a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="admin-empty">No hay eventos recientes para mostrar.</p>
+      {% endif %}
+    </section>
+
+    <section class="admin-panel admin-agenda" aria-labelledby="agenda-titulo">
+      <header class="admin-panel-heading">
+        <div>
+          <h2 id="agenda-titulo">Próximos eventos</h2>
+          <p>Agenda a partir de hoy</p>
+        </div>
+      </header>
+      {% if proximos_eventos %}
+        <ul class="admin-agenda-list">
+          {% for evento in proximos_eventos %}
+            <li>
+              <a class="admin-agenda-event" href="{% url 'detalle_eventos' evento.pk %}">
+                <time class="admin-agenda-date" datetime="{{ evento.fecha|date:'Y-m-d' }}">
+                  <strong>{{ evento.fecha|date:"d" }}</strong><span>{{ evento.fecha|date:"M" }}</span>
+                </time>
+                <span class="admin-agenda-details">
+                  <strong>{{ evento.nombre }}</strong>
+                  <small>{% if evento.hora %}{{ evento.hora|time:"H:i" }} · {% endif %}{{ evento.lugar }}</small>
+                </span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="admin-empty">Todavía no hay eventos próximos en la agenda.</p>
+      {% endif %}
+
+      <div class="admin-month">
+        <h3 id="avance-mes">Avance de {{ hoy|date:"F" }}</h3>
+        {% if eventos_mes.total %}
+          <progress aria-labelledby="avance-mes" value="{{ eventos_mes.realizados }}" max="{{ eventos_mes.total }}"></progress>
+          <p>{{ eventos_mes.realizados }} de {{ eventos_mes.total }} eventos realizados</p>
+        {% else %}
+          <p>Aún no hay eventos programados para este mes.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+{% endblock %}

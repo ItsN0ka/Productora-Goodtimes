@@ -1,29 +1,23 @@
-{% extends "eventos/base.html" %}
+{% extends "eventos/base_administrador.html" %}
 
-{% block titulo %}Quitar implemento{% endblock %}
+{% block titulo %}Quitar implemento del evento{% endblock %}
 
 {% block contenido %}
-<div class="row justify-content-center">
-  <div class="col-lg-7">
-    <div class="card shadow-sm">
-      <div class="card-body">
-        <h1 class="h3">Quitar implemento del evento</h1>
-        <p>
-          ¿Quieres quitar <strong>{{ uso.implemento.nombre }}</strong>
-          (cantidad: {{ uso.cantidad }}) del evento
-          <strong>{{ evento.nombre }}</strong>?
-        </p>
-        <p>Al quitarlo, esa cantidad volverá a estar disponible para esa fecha.</p>
-
-        <form method="post">
-          {% csrf_token %}
+  <article class="editor confirmation">
+    <header class="editor-header">
+      <a class="back-link" href="{% url 'detalle_eventos' evento.pk %}"><span aria-hidden="true">←</span> Detalle del evento</a>
+      <h1>Quitar implemento del evento</h1>
+    </header>
+    <div class="editor-body">
+      <p>¿Quieres quitar <strong>{{ uso.implemento.nombre }}</strong> (cantidad: {{ uso.cantidad }}) del evento <strong>{{ evento.nombre }}</strong>?</p>
+      <p>Al quitarlo, esa cantidad volverá a estar disponible para esa fecha.</p>
+      <form method="post" class="editor-form">
+        {% csrf_token %}
+        <div class="action-row">
           <button type="submit" class="btn btn-danger">Sí, quitarlo</button>
-          <a href="{% url 'detalle_eventos' evento.pk %}" class="btn btn-outline-secondary">
-            Cancelar
-          </a>
-        </form>
-      </div>
+          <a href="{% url 'detalle_eventos' evento.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+      </form>
     </div>
-  </div>
-</div>
+  </article>
 {% endblock %}
