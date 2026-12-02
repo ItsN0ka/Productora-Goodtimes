@@ -1,0 +1,8 @@
+<span
+  class="status{% if objeto.estado == 'ACE' or objeto.estado == 'confirmado' or objeto.estado == 'realizado' %} 
+  status-success{% elif objeto.estado == 'REC' or objeto.estado == 'cancelado' %} 
+  status-danger{% elif objeto.estado == 'PEN' or objeto.estado == 'pendiente' %} 
+  status-warning{% elif objeto.estado == 'INF' or objeto.estado == 'ENV' %} 
+  status-info{% endif %}"
+  >{{ objeto.get_estado_display }}</span
+>
