@@ -1,17 +1,24 @@
-{% extends "eventos/base.html" %}
+{% extends "eventos/base_administrador.html" %}
 {% load crispy_forms_tags %}
 
 {% block titulo %}Editar detalle de cotización{% endblock %}
 
 {% block contenido %}
-<h1 class="h3 mb-4">Editar {% if tipo == 'servicio' %}servicio{% else %}implemento{% endif %} de la cotización</h1>
-
-<form method="post" class="card card-body">
-  {% csrf_token %}
-  {{ form|crispy }}
-  <div class="d-flex gap-2">
-    <button type="submit" class="btn btn-primary">Guardar cambios</button>
-    <a href="{% url 'responder_solicitud' solicitud.pk %}" class="btn btn-secondary">Cancelar</a>
-  </div>
-</form>
+  <article class="editor">
+    <header class="editor-header">
+      <a class="back-link" href="{% url 'responder_solicitud' solicitud.pk %}"><span aria-hidden="true">←</span> Preparar cotización</a>
+      <h1>Editar {% if tipo == 'servicio' %}servicio{% else %}implemento{% endif %}</h1>
+      <p>{{ solicitud.nombre_evento }}</p>
+    </header>
+    <div class="editor-body">
+      <form method="post" class="editor-form">
+        {% csrf_token %}
+        {{ form|crispy }}
+        <div class="action-row">
+          <button type="submit" class="btn btn-primary">Guardar cambios</button>
+          <a href="{% url 'responder_solicitud' solicitud.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+      </form>
+    </div>
+  </article>
 {% endblock %}

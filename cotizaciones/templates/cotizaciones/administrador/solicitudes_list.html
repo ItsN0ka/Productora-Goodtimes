@@ -1,62 +1,51 @@
-{% extends 'eventos/base.html' %}
+{% extends "eventos/base_administrador.html" %}
+
+{% block titulo %}Solicitudes de cotización{% endblock %}
 
 {% block contenido %}
-<div class="container my-4">
-    <h1 class="h4 mb-3">Solicitudes de cotización</h1>
-
-    {% if solicitudes %}
-    <div class="table-responsive">
-        <table class="table table-striped align-middle">
-            <thead>
-                <tr>
-                    <th>N°</th>
-                    <th>Cliente</th>
-                    <th>Evento</th>
-                    <th>Fecha</th>
-                    <th>Estado</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for solicitud in solicitudes %}
-                <tr>
-                    <td>{{ solicitud.id }}</td>
-                    <td>{{ solicitud.cliente.username }}</td>
-                    <td>{{ solicitud.nombre_evento }}</td>
-                    <td>{{ solicitud.fecha|date:"d/m/Y" }} {{ solicitud.hora|time:"H:i" }}</td>
-                    <td>
-                        {% if solicitud.estado == 'ACE' %}
-                            <span class="badge bg-success">Aceptada</span>
-                        {% elif solicitud.estado == 'PEN' %}
-                            <span class="badge bg-warning text-dark">Pendiente</span>
-                        {% elif solicitud.estado == 'INF' %}
-                            <span class="badge bg-info text-dark">Información solicitada</span>
-                        {% elif solicitud.estado == 'REC' %}
-                            <span class="badge bg-danger">Rechazada</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        <!-- el administrador prepara o continua la cotizacion -->
-                        {% if solicitud.cotizacion %}
-                            {% if solicitud.cotizacion.estado == 'REC' %}
-                                <span class="badge bg-danger">{{ solicitud.cotizacion.get_estado_display }}</span>
-                            {% elif solicitud.cotizacion.estado == 'ACE' %}
-                                <span class="badge bg-success">{{ solicitud.cotizacion.get_estado_display }}</span>
-                            {% else %}
-                                <span class="text-muted">{{ solicitud.cotizacion.get_estado_display }}</span>
-                            {% endif %}
-                            <a href="{% url 'responder_solicitud' solicitud.id %}" class="btn btn-outline-primary btn-sm">Ver</a>
-                        {% else %}
-                            <a href="{% url 'responder_solicitud' solicitud.id %}" class="btn btn-success btn-sm">Preparar cotización</a>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+  <header class="page-heading page-hero">
+    <div>
+      <h1>Solicitudes de cotización</h1>
+      <p>Consulta las solicitudes de clientes y prepara sus propuestas.</p>
     </div>
+  </header>
+  <section class="surface data-panel" aria-labelledby="solicitudes">
+    <header class="panel-header"><h2 id="solicitudes">Solicitudes recibidas</h2></header>
+    {% if solicitudes %}
+      <div class="table-responsive data-scroll" role="region" aria-label="Solicitudes recibidas" tabindex="0">
+        <table class="table data-table" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">N.º</th>
+              <th scope="col" role="columnheader">Evento</th>
+              <th scope="col" role="columnheader">Cliente</th>
+              <th scope="col" role="columnheader">Fecha</th>
+              <th scope="col" role="columnheader">Estado</th>
+              <th scope="col" role="columnheader">Propuesta</th>
+              <th scope="col" role="columnheader">Acción</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {% for solicitud in solicitudes %}
+              <tr role="row">
+                <td role="cell"><span class="mobile-cell-label" aria-hidden="true">N.º</span><div class="cell-value">{{ solicitud.id }}</div></td>
+                <th scope="row" role="rowheader"><strong>{{ solicitud.nombre_evento }}</strong><small>{{ solicitud.tipo_evento }}</small></th>
+                <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Cliente</span><div class="cell-value">{{ solicitud.cliente.username }}</div></td>
+                <td class="date-cell" role="cell"><span class="mobile-cell-label" aria-hidden="true">Fecha</span><div class="cell-value">{{ solicitud.fecha|date:"d/m/Y" }}<small>{{ solicitud.hora|time:"H:i" }}</small></div></td>
+                <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Estado</span><div class="cell-value">{% include "eventos/estado.html" with objeto=solicitud only %}</div></td>
+                <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Propuesta</span><div class="cell-value">{% if solicitud.cotizacion %}{% include "eventos/estado.html" with objeto=solicitud.cotizacion only %}{% else %}—{% endif %}</div></td>
+                <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Acción</span><div class="cell-value">{% if solicitud.cotizacion %}
+                    <a href="{% url 'responder_solicitud' solicitud.pk %}" class="btn btn-outline-primary btn-sm">Ver propuesta</a>
+                  {% else %}
+                    <a href="{% url 'responder_solicitud' solicitud.pk %}" class="btn btn-primary btn-sm">Preparar cotización</a>
+                  {% endif %}</div></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     {% else %}
-        <p class="text-muted">Aún no hay solicitudes de cotización.</p>
+      <p class="empty-state">Aún no hay solicitudes de cotización.</p>
     {% endif %}
-</div>
+  </section>
 {% endblock %}
