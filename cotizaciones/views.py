@@ -71,7 +71,7 @@ def crear_cotizacion(request):
 @login_required(login_url="iniciar_sesion")
 def mis_cotizaciones(request):
     #el cliente solo ve sus propias cotizaciones
-    cotizaciones = SolicitudCotizacion.objects.filter(cliente=request.user).order_by('-created_at')
+    cotizaciones = SolicitudCotizacion.objects.filter(cliente=request.user).select_related('cotizacion').order_by('-created_at')
     conteo_estados = Counter(cotizacion.estado for cotizacion in cotizaciones)
     return render(
         request,
@@ -171,7 +171,7 @@ def aceptar_cotizacion(request, pk):
     return redirect('detalle_cotizacion', pk=pk)
 
 
-@login_required
+@login_required(login_url="iniciar_sesion")
 def rechazar_cotizacion(request, pk):
     #buscar la solicitud solo dentro de las del cliente que inicio sesion
     solicitud = get_object_or_404(SolicitudCotizacion, pk=pk, cliente=request.user)
@@ -191,6 +191,24 @@ def rechazar_cotizacion(request, pk):
     #vuelve al detalle de la cotizacion
     return redirect('detalle_cotizacion', pk=pk)
 
+@login_required(login_url="iniciar_sesion")
+def cancelar_solicitud(request, pk):
+    #el cliente solo puede cancelar sus propias solicitudes
+    solicitud = get_object_or_404(SolicitudCotizacion, pk=pk, cliente=request.user)
+    if request.method == 'POST':
+        if solicitud.estado == 'PEN' and not solicitud.evento_id:
+            #no se borra nada: cambia el estado y queda registro de cuando y por que
+            solicitud.estado = 'CAN'
+            solicitud.fecha_cancelacion = timezone.now()
+            solicitud.motivo_cancelacion = request.POST.get('motivo', '').strip()[:200]
+            solicitud.save(update_fields=['estado', 'fecha_cancelacion', 'motivo_cancelacion'])
+            #si ya tenia una propuesta, queda rechazada para que no se pueda aceptar
+            Cotizacion.objects.filter(solicitud=solicitud).exclude(estado='ACE').update(estado='REC')
+            messages.success(request, 'Solicitud cancelada.')
+        else:
+            messages.error(request, 'Esta solicitud ya no se puede cancelar.')
+    return redirect('detalle_cotizacion', pk=pk)
+
 
 #PANEL DEL ADMINISTRADOR
 @administrador_required
@@ -201,12 +219,17 @@ def lista_solicitudes(request):
 
 
 @administrador_required
+@transaction.atomic
 def responder_solicitud(request, pk):
     solicitud = get_object_or_404(SolicitudCotizacion, pk=pk)
     cotizacion = Cotizacion.objects.filter(solicitud=solicitud).first()
     if solicitud.evento_id or (cotizacion and cotizacion.estado == 'ACE'):
         messages.info(request, 'Esta solicitud ya fue aceptada y convertida en evento.')
         return redirect('lista_eventos')
+    #una solicitud cancelada por el cliente ya no se prepara
+    if solicitud.estado == 'CAN':
+        messages.info(request, 'El cliente canceló esta solicitud.')
+        return redirect('lista_solicitudes')
 
     if request.method == 'POST' and 'iniciar' in request.POST and cotizacion is None:
         cotizacion = Cotizacion.objects.create(
@@ -258,7 +281,7 @@ def responder_solicitud(request, pk):
 @administrador_required
 def agregar_servicio_cotizacion(request, pk):
     cotizacion = get_object_or_404(Cotizacion, solicitud_id=pk)
-    if request.method == 'POST' and not cotizacion.solicitud.evento_id:
+    if request.method == 'POST' and not cotizacion.solicitud.evento_id and cotizacion.estado != 'REC':
         form = DetalleServicioCotizacionForm(request.POST)
         if form.is_valid():
             servicio = form.cleaned_data['servicio']
@@ -277,9 +300,10 @@ def agregar_servicio_cotizacion(request, pk):
 
 
 @administrador_required
+@transaction.atomic
 def agregar_implemento_cotizacion(request, pk):
     cotizacion = get_object_or_404(Cotizacion, solicitud_id=pk)
-    if request.method == 'POST' and not cotizacion.solicitud.evento_id:
+    if request.method == 'POST' and not cotizacion.solicitud.evento_id and cotizacion.estado != 'REC':
         form = DetalleImplementoCotizacionForm(
             request.POST,
             fecha_evento=cotizacion.solicitud.fecha,
@@ -315,7 +339,7 @@ def editar_detalle_cotizacion(request, pk, tipo, detalle_pk):
     if tipo == 'implemento':
         kwargs_form['fecha_evento'] = cotizacion.solicitud.fecha
 
-    if request.method == 'POST' and not cotizacion.solicitud.evento_id:
+    if request.method == 'POST' and not cotizacion.solicitud.evento_id and cotizacion.estado != 'REC':
         form = clase_form(request.POST, instance=detalle, **kwargs_form)
         if form.is_valid():
             campo = 'servicio' if tipo == 'servicio' else 'implemento'
@@ -347,8 +371,8 @@ def eliminar_detalle_cotizacion(request, pk, tipo, detalle_pk):
         raise Http404
     modelo = DetalleServicioCotizacion if tipo == 'servicio' else DetalleImplementoCotizacion
     detalle = get_object_or_404(modelo, pk=detalle_pk, cotizacion=cotizacion)
-    if cotizacion.solicitud.evento_id:
-        messages.error(request, 'No se pueden modificar los detalles de una cotización aceptada.')
+    if cotizacion.solicitud.evento_id or cotizacion.estado == 'REC':
+        messages.error(request, 'No se pueden modificar los detalles de esta cotización.')
         return redirect('responder_solicitud', pk=pk)
 
     nombre_detalle = (
@@ -380,4 +404,4 @@ def enviar_cotizacion(request, pk):
     cotizacion.estado = 'ENV'
     cotizacion.save(update_fields=['precio', 'estado'])
     messages.success(request, 'Cotización enviada al cliente.')
-    return redirect('lista_eventos')
+    return redirect('lista_solicitudes')

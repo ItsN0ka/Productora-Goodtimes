@@ -36,6 +36,8 @@
                 <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Propuesta</span><div class="cell-value">{% if solicitud.cotizacion %}{% include "eventos/estado.html" with objeto=solicitud.cotizacion only %}{% else %}—{% endif %}</div></td>
                 <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Acción</span><div class="cell-value">{% if solicitud.cotizacion %}
                     <a href="{% url 'responder_solicitud' solicitud.pk %}" class="btn btn-outline-primary btn-sm">Ver propuesta</a>
+                  {% elif solicitud.estado == 'CAN' %}
+                    <span class="text-muted">Cancelada{% if solicitud.motivo_cancelacion %}: {{ solicitud.motivo_cancelacion }}{% endif %}</span>
                   {% else %}
                     <a href="{% url 'responder_solicitud' solicitud.pk %}" class="btn btn-primary btn-sm">Preparar cotización</a>
                   {% endif %}</div></td>
