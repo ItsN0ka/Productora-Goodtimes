@@ -8,6 +8,7 @@ urlpatterns = [
     path('<int:pk>/', views.detalle_cotizacion, name='detalle_cotizacion'),
     path('<int:pk>/aceptar/', views.aceptar_cotizacion, name='aceptar_cotizacion'),
     path('<int:pk>/rechazar/', views.rechazar_cotizacion, name='rechazar_cotizacion'),
+    path('<int:pk>/cancelar/', views.cancelar_solicitud, name='cancelar_solicitud'),
     #admin
     path('solicitudes/', views.lista_solicitudes, name='lista_solicitudes'),
     path('solicitudes/<int:pk>/responder/', views.responder_solicitud, name='responder_solicitud'),

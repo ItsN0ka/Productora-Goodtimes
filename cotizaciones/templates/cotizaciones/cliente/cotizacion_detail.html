@@ -70,10 +70,20 @@
       {% elif respuesta.estado == 'ACE' %}
         <p class="alert alert-success mt-3 mb-0">Aceptaste esta cotización y el evento fue registrado.</p>
       {% elif respuesta.estado == 'REC' %}
-        <p class="alert alert-danger mt-3 mb-0">Rechazaste esta cotización.</p>
+        <p class="alert alert-danger mt-3 mb-0">{% if obj.estado == 'CAN' %}Cancelaste esta solicitud.{% else %}Rechazaste esta cotización.{% endif %}</p>
       {% endif %}
     {% else %}
-      <p class="empty-state">La solicitud está esperando la respuesta de GoodTimes.</p>
+      <p class="empty-state">{% if obj.estado == 'CAN' %}Esta solicitud fue cancelada.{% else %}La solicitud está esperando la respuesta de GoodTimes.{% endif %}</p>
+    {% endif %}
+    {% if obj.estado == 'PEN' and not obj.evento_id %}
+      <form method="post" action="{% url 'cancelar_solicitud' obj.pk %}" onsubmit="return confirm('¿Seguro que quieres cancelar esta solicitud?');">
+        {% csrf_token %}
+        <label for="motivo" class="form-label mt-3">Motivo de la cancelación (opcional)</label>
+        <textarea id="motivo" name="motivo" maxlength="200" rows="2" class="form-control"></textarea>
+        <button type="submit" class="btn btn-outline-secondary mt-3">Cancelar solicitud</button>
+      </form>
+    {% elif obj.estado == 'CAN' %}
+      <p class="alert alert-secondary mt-3 mb-0">Cancelada el {{ obj.fecha_cancelacion|date:"d/m/Y H:i" }}{% if obj.motivo_cancelacion %}. Motivo: {{ obj.motivo_cancelacion }}{% endif %}</p>
     {% endif %}
   </section>
 {% endblock %}

@@ -9,6 +9,7 @@ class SolicitudCotizacion(models.Model):
         ('INF', 'Información solicitada'),
         ('ACE', 'Aceptada'),
         ('REC', 'Rechazada'),
+        ('CAN', 'Cancelada'),
     ]
     MAGNITUDES = [
         ('PEQ', 'Pequeño'),
@@ -36,6 +37,9 @@ class SolicitudCotizacion(models.Model):
         'eventos.Evento', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='solicitud_origen', verbose_name='Evento creado al aceptar',
     )
+    #fecha y motivo para dejar registro cuando el cliente cancela
+    fecha_cancelacion = models.DateTimeField(null=True, blank=True, verbose_name='Fecha de cancelación')
+    motivo_cancelacion = models.CharField(max_length=200, blank=True, verbose_name='Motivo de cancelación')
 
     class Meta:
         verbose_name = 'Solicitud de cotización'
