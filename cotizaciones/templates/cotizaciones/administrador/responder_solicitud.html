@@ -21,6 +21,7 @@
       <div><dt>Fecha y hora</dt><dd>{{ solicitud.fecha|date:"d/m/Y" }} · {{ solicitud.hora|time:"H:i" }}</dd></div>
       <div><dt>Lugar</dt><dd>{{ solicitud.lugar }}</dd></div>
       <div><dt>Asistentes</dt><dd>{{ solicitud.cantidad_asistencia }}</dd></div>
+      <div><dt>Magnitud</dt><dd>{{ solicitud.get_magnitud_display }}</dd></div>
       <div class="fact-wide"><dt>Comentario</dt><dd>{{ solicitud.comentario|default:"Sin comentario"|linebreaksbr }}</dd></div>
     </dl>
   </section>

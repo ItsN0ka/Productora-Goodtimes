@@ -31,6 +31,9 @@ class SolicitudCotizacionForm(forms.ModelForm):
             'fecha': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'hora': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
         }
+        help_texts = {
+            'magnitud': 'Pequeño: ocupa 4 horas. Mediano: 8 horas. Grande: el día completo.',
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
