@@ -14,7 +14,7 @@
   <section class="surface detail-panel">
       <h2>Datos de la solicitud</h2>
       <dl class="facts">
-        <div><dt>Tipo</dt><dd>{{ obj.tipo_evento }}</dd></div>
+        <div><dt>Servicio solicitado</dt><dd>{{ obj.servicio.nombre|default:obj.tipo_evento }}</dd></div>
         <div><dt>Fecha</dt><dd>{{ obj.fecha|date:"d/m/Y" }}</dd></div>
         <div><dt>Hora</dt><dd>{{ obj.hora|time:"H:i" }}</dd></div>
         <div><dt>Lugar</dt><dd>{{ obj.lugar }}</dd></div>
@@ -34,27 +34,21 @@
       {% if respuesta.descripcion %}<p>{{ respuesta.descripcion|linebreaksbr }}</p>{% endif %}
       <div class="section-grid proposal-grid">
         <div>
-          <h3>Servicios incluidos</h3>
-          <ul class="record-list">
-            {% for linea in respuesta.detalles_servicios.all %}
-              <li class="record-pair"><span>{{ linea.servicio.nombre }}</span><strong>${{ linea.precio_acordado|floatformat:2 }}</strong></li>
-            {% empty %}
-              <li class="empty-state">Sin servicios incluidos.</li>
-            {% endfor %}
-          </ul>
+          <h3>Servicio solicitado</h3>
+          <p>{{ obj.servicio.nombre|default:obj.tipo_evento }}</p>
         </div>
         <div>
           <h3>Implementos</h3>
           <ul class="record-list">
             {% for linea in respuesta.detalles_implementos.all %}
-              <li class="record-pair"><span>{{ linea.implemento.nombre }}</span><strong>Cantidad {{ linea.cantidad }}</strong></li>
+              <li class="record-pair"><span>{{ linea.implemento.nombre }} · Cantidad {{ linea.cantidad }}</span><strong>${{ linea.subtotal|floatformat:2 }}</strong></li>
             {% empty %}
               <li class="empty-state">Sin implementos incluidos.</li>
             {% endfor %}
           </ul>
         </div>
       </div>
-      <div class="price-total"><strong>Total de los servicios</strong><strong>${{ respuesta.precio|floatformat:2 }}</strong></div>
+      <div class="price-total"><strong>Total de implementos</strong><strong>${{ respuesta.precio|floatformat:2 }}</strong></div>
 
       {% if respuesta.estado == 'ENV' and not obj.evento_id %}
         <div class="action-row">
