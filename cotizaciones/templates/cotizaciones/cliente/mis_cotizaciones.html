@@ -36,7 +36,7 @@
                 <td role="cell"><span class="mobile-cell-label" aria-hidden="true">N.º</span><div class="cell-value">{{ cotizacion.id }}</div></td>
                 <th scope="row" role="rowheader"><strong>{{ cotizacion.nombre_evento }}</strong><small>{{ cotizacion.tipo_evento }}</small></th>
                 <td class="date-cell" role="cell"><span class="mobile-cell-label" aria-hidden="true">Fecha</span><div class="cell-value">{{ cotizacion.fecha|date:"d/m/Y" }}<small>{{ cotizacion.hora|time:"H:i" }}</small></div></td>
-                <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Estado</span><div class="cell-value">{% include "eventos/estado.html" with objeto=cotizacion only %}</div></td>
+                <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Estado</span><div class="cell-value">{% if cotizacion.estado == 'PEN' and cotizacion.cotizacion.estado == 'ENV' %}<span class="status status-info">Propuesta recibida</span>{% else %}{% include "eventos/estado.html" with objeto=cotizacion only %}{% endif %}</div></td>
                 <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Acción</span><div class="cell-value"><a href="{% url 'detalle_cotizacion' cotizacion.pk %}" class="btn btn-outline-primary btn-sm">Ver solicitud</a></div></td>
               </tr>
             {% endfor %}

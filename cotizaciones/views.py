@@ -71,7 +71,7 @@ def crear_cotizacion(request):
 @login_required(login_url="iniciar_sesion")
 def mis_cotizaciones(request):
     #el cliente solo ve sus propias cotizaciones
-    cotizaciones = SolicitudCotizacion.objects.filter(cliente=request.user).order_by('-created_at')
+    cotizaciones = SolicitudCotizacion.objects.filter(cliente=request.user).select_related('cotizacion').order_by('-created_at')
     conteo_estados = Counter(cotizacion.estado for cotizacion in cotizaciones)
     return render(
         request,
@@ -171,7 +171,7 @@ def aceptar_cotizacion(request, pk):
     return redirect('detalle_cotizacion', pk=pk)
 
 
-@login_required
+@login_required(login_url="iniciar_sesion")
 def rechazar_cotizacion(request, pk):
     #buscar la solicitud solo dentro de las del cliente que inicio sesion
     solicitud = get_object_or_404(SolicitudCotizacion, pk=pk, cliente=request.user)
@@ -404,4 +404,4 @@ def enviar_cotizacion(request, pk):
     cotizacion.estado = 'ENV'
     cotizacion.save(update_fields=['precio', 'estado'])
     messages.success(request, 'Cotización enviada al cliente.')
-    return redirect('lista_eventos')
+    return redirect('lista_solicitudes')

@@ -52,11 +52,11 @@
 
       {% if respuesta.estado == 'ENV' and not obj.evento_id %}
         <div class="action-row">
-          <form method="post" action="{% url 'aceptar_cotizacion' obj.pk %}">
+          <form method="post" action="{% url 'aceptar_cotizacion' obj.pk %}" onsubmit="return confirm('¿Seguro que quieres aceptar esta cotización?');">
             {% csrf_token %}
             <button type="submit" class="btn btn-primary">Aceptar cotización</button>
           </form>
-          <form method="post" action="{% url 'rechazar_cotizacion' obj.pk %}">
+          <form method="post" action="{% url 'rechazar_cotizacion' obj.pk %}" onsubmit="return confirm('¿Seguro que quieres rechazar esta cotización?');">
             {% csrf_token %}
             <button type="submit" class="btn btn-outline-danger">Rechazar cotización</button>
           </form>
