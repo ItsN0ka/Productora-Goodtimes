@@ -61,6 +61,7 @@ def crear_cotizacion(request):
                 #se guarda sin enviar a la bd 
                 cotizacion = form.save(commit=False)
                 cotizacion.cliente = request.user
+                cotizacion.tipo_evento = cotizacion.servicio.nombre
                 cotizacion.save()
                 messages.success(request, 'Cotización enviada correctamente.')
                 return redirect('mis_cotizaciones')
@@ -117,8 +118,8 @@ def aceptar_cotizacion(request, pk):
     if cotizacion.estado != 'ENV':
         messages.info(request, 'Esta cotización ya no está disponible para aceptar.')
         return redirect('detalle_cotizacion', pk=pk)
-    if not cotizacion.detalles_servicios.exists() and not cotizacion.detalles_implementos.exists():
-        messages.error(request, 'La cotización no tiene servicios ni implementos detallados. Contacta al administrador para que la actualice.')
+    if not cotizacion.detalles_implementos.exists():
+        messages.error(request, 'La cotización no tiene implementos detallados. Contacta al administrador para que la actualice.')
         return redirect('detalle_cotizacion', pk=pk)
     #que la fecha y hora no hayan sido ocupadas por otro evento aceptado
     if not _fecha_disponible(solicitud.fecha, solicitud.hora, solicitud.magnitud, excluir_pk=solicitud.pk):
@@ -136,7 +137,7 @@ def aceptar_cotizacion(request, pk):
 
             evento = Evento(
                 nombre=solicitud.nombre_evento,
-                tipo=solicitud.tipo_evento,
+                tipo=(solicitud.servicio.nombre if solicitud.servicio_id else solicitud.tipo_evento),
                 fecha=solicitud.fecha,
                 hora=solicitud.hora,
                 lugar=solicitud.lugar,
@@ -147,18 +148,12 @@ def aceptar_cotizacion(request, pk):
             evento.full_clean()
             evento.save()
 
-            for linea in cotizacion.detalles_servicios.all():
-                DetalleEvento.objects.create(
-                    evento=evento,
-                    servicio=linea.servicio,
-                    precio_acordado=linea.precio_acordado,
-                )
-
             for linea in lineas_implementos:
                 uso = UsoImplemento(
                     evento=evento,
                     implemento=linea.implemento,
                     cantidad=linea.cantidad,
+                    precio_unitario_acordado=linea.precio_unitario,
                 )
                 uso.full_clean()
                 uso.save()
@@ -379,8 +374,8 @@ def enviar_cotizacion(request, pk):
     if request.method != 'POST' or cotizacion.solicitud.evento_id:
         return redirect('responder_solicitud', pk=pk)
     cotizacion.precio = cotizacion.calcular_total()
-    if not cotizacion.detalles_servicios.exists() or cotizacion.precio <= 0:
-        messages.error(request, 'Agrega al menos un servicio con precio mayor a cero antes de enviar la cotización.')
+    if not cotizacion.detalles_implementos.exists() or cotizacion.precio <= 0:
+        messages.error(request, 'Agrega al menos un implemento y un total mayor a cero antes de enviar la cotización.')
         return redirect('responder_solicitud', pk=pk)
     cotizacion.estado = 'ENV'
     cotizacion.save(update_fields=['precio', 'estado'])
