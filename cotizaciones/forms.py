@@ -18,7 +18,7 @@ class SolicitudCotizacionForm(forms.ModelForm):
         model = SolicitudCotizacion
         #lo que el cliente llena
         fields = ['nombre_evento',
-                  'tipo_evento',
+                  'servicio',
                   'fecha',
                   'hora',
                   'magnitud',
@@ -27,9 +27,17 @@ class SolicitudCotizacionForm(forms.ModelForm):
                   'comentario']
         #calendario y reloj para fecha y hora
         widgets = {
+            'servicio': forms.Select(attrs={'class': 'form-select'}),
             'fecha': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'hora': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['servicio'].queryset = Servicio.objects.filter(
+            activo=True
+        ).order_by('nombre')
+        self.fields['servicio'].required = True
 
 class CotizacionForm(forms.ModelForm):
     class Meta:
@@ -66,10 +74,13 @@ class DetalleServicioCotizacionForm(forms.ModelForm):
 class DetalleImplementoCotizacionForm(forms.ModelForm):
     class Meta:
         model = DetalleImplementoCotizacion
-        fields = ('implemento', 'cantidad')
+        fields = ('implemento', 'cantidad', 'precio_unitario')
         widgets = {
             'implemento': forms.Select(attrs={'class': 'form-select'}),
             'cantidad': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
+            'precio_unitario': forms.NumberInput(attrs={
+                'class': 'form-control', 'min': 0, 'step': '0.01'
+            }),
         }
 
     def __init__(self, *args, fecha_evento=None, **kwargs):

@@ -25,7 +25,7 @@
 
   <div class="section-grid">
     <section class="surface detail-panel">
-      <h2>Servicios</h2>
+      <h2>Servicios adicionales</h2>
       <ul class="record-list">
         {% for detalle in servicios_evento %}
           <li class="record-pair"><strong>{{ detalle.servicio.nombre }}</strong><span>${{ detalle.precio_acordado|floatformat:2 }}</span></li>
@@ -33,20 +33,25 @@
           <li class="empty-state">Este evento todavía no tiene servicios.</li>
         {% endfor %}
       </ul>
-      <div class="price-total"><strong>Precio total del evento</strong><strong>${{ precio_total|floatformat:2 }}</strong></div>
-      <p class="form-text mb-0">Suma de los precios acordados de los servicios.</p>
+      {% if not solicitud_origen %}
+        <div class="price-total"><strong>Total de servicios</strong><strong>${{ precio_total|floatformat:2 }}</strong></div>
+        <p class="form-text mb-0">Suma de los precios acordados de los servicios.</p>
+      {% endif %}
     </section>
     <section class="surface detail-panel">
       <h2>Implementos</h2>
       <ul class="record-list">
         {% for uso in implementos_evento %}
-          <li><strong>{{ uso.implemento.nombre }}</strong><span class="record-meta">Cantidad {{ uso.cantidad }}</span>
+          <li><strong>{{ uso.implemento.nombre }}</strong><span class="record-meta">Cantidad {{ uso.cantidad }}{% if uso.precio_unitario_acordado != None %} · Unitario ${{ uso.precio_unitario_acordado|floatformat:2 }} · Subtotal ${{ uso.subtotal_acordado|floatformat:2 }}{% endif %}</span>
             {% if uso.observaciones %}<p class="mb-0">{{ uso.observaciones }}</p>{% endif %}
           </li>
         {% empty %}
           <li class="empty-state">Este evento todavía no tiene implementos asignados.</li>
         {% endfor %}
       </ul>
+      {% if solicitud_origen %}
+        <div class="price-total"><strong>Total del evento</strong><strong>${{ precio_total|floatformat:2 }}</strong></div>
+      {% endif %}
     </section>
     <section class="surface detail-panel">
       <h2>Trabajadores</h2>

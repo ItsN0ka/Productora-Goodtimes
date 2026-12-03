@@ -20,7 +20,11 @@ class SolicitudCotizacion(models.Model):
     #relacion uno a muchos un cliente puede solicitar muchas solicitudes 
     #PROTECT no permite eliminar el usuario si tiene solicitudes asociadas
     cliente = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='solicitudes', verbose_name='Cliente')
-    tipo_evento = models.CharField(max_length=45, verbose_name='Tipo de evento')
+    tipo_evento = models.CharField(max_length=180, verbose_name='Tipo de evento')
+    servicio = models.ForeignKey(
+        'eventos.Servicio', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='solicitudes_cotizacion', verbose_name='Servicio solicitado',
+    )
     nombre_evento = models.CharField(max_length=45, verbose_name='Nombre del evento')
     cantidad_asistencia = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(1000000)], verbose_name='Cantidad de asistentes')
     lugar = models.CharField(max_length=45, verbose_name='Lugar')
@@ -74,11 +78,11 @@ class Cotizacion(models.Model):
         return f'Cotización #{self.id} - {self.solicitud.nombre_evento}'
 
     def calcular_total(self):
-        total_servicios = sum(
-            (linea.precio_acordado for linea in self.detalles_servicios.all()),
+        total_implementos = sum(
+            (linea.subtotal for linea in self.detalles_implementos.all()),
             Decimal('0.00'),
         )
-        return total_servicios
+        return total_implementos
 
 
 class DetalleServicioCotizacion(models.Model):
@@ -112,6 +116,11 @@ class DetalleImplementoCotizacion(models.Model):
         'eventos.Implemento', on_delete=models.PROTECT, related_name='detalles_cotizaciones'
     )
     cantidad = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    precio_unitario = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0,
+        validators=[MinValueValidator(Decimal('0'))],
+        verbose_name='Precio unitario',
+    )
 
     class Meta:
         constraints = [models.UniqueConstraint(
@@ -122,3 +131,7 @@ class DetalleImplementoCotizacion(models.Model):
 
     def __str__(self):
         return f'{self.cantidad} x {self.implemento} - cotización #{self.cotizacion_id}'
+
+    @property
+    def subtotal(self):
+        return self.cantidad * self.precio_unitario
