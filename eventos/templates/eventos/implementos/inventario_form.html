@@ -1,0 +1,26 @@
+{% extends "eventos/base_administrador.html" %}
+
+{% block titulo %}{{ titulo }}{% endblock %}
+
+{% block contenido %}
+<header class="page-heading page-hero">
+  <div>
+    <a href="{% url 'lista_inventario_implementos' %}" class="back-link">
+      ← Inventario
+    </a>
+    <h1>{{ titulo }}</h1>
+  </div>
+</header>
+
+<section class="surface detail-panel">
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+
+    <button type="submit" class="btn btn-primary">Guardar</button>
+    <a href="{% url 'lista_inventario_implementos' %}" class="btn btn-outline-secondary">
+      Cancelar
+    </a>
+  </form>
+</section>
+{% endblock %}

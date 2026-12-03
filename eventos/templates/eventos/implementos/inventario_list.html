@@ -1,0 +1,56 @@
+{% extends "eventos/base_administrador.html" %}
+
+{% block titulo %}Inventario de implementos{% endblock %}
+
+{% block contenido %}
+<header class="page-heading page-hero">
+  <div>
+    <h1>Inventario de implementos</h1>
+    <p>Consulta las unidades disponibles y administra el stock.</p>
+  </div>
+
+  <a href="{% url 'crear_implemento_inventario' %}" class="btn btn-primary">
+    Agregar implemento
+  </a>
+</header>
+
+<section class="surface data-panel">
+  {% if implementos %}
+    <div class="table-responsive data-scroll">
+      <table class="table data-table">
+        <thead>
+          <tr>
+            <th>Implemento</th>
+            <th>Descripción</th>
+            <th>Stock</th>
+            <th>Estado</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for implemento in implementos %}
+            <tr>
+              <td>{{ implemento.nombre }}</td>
+              <td>{{ implemento.descripcion|default:"Sin descripción" }}</td>
+              <td>{{ implemento.cantidad_disponible }}</td>
+              <td>
+                {% if implemento.activo %}Activo{% else %}Inactivo{% endif %}
+              </td>
+              <td>
+                <a
+                  href="{% url 'editar_implemento_inventario' implemento.pk %}"
+                  class="btn btn-outline-primary btn-sm"
+                >
+                  Actualizar stock
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty-state">Todavía no hay implementos registrados.</p>
+  {% endif %}
+</section>
+{% endblock %}

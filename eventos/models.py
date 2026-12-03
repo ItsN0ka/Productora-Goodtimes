@@ -67,12 +67,6 @@ class Evento(models.Model):
 class Servicio(models.Model):
     nombre = models.CharField(max_length=180, unique=True)
     descripcion = models.TextField(blank=True)
-    precio_base = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        default=0,
-        validators=[MinValueValidator(0)],
-    )
     activo = models.BooleanField(default=True)
 
     def __str__(self):
@@ -111,6 +105,14 @@ class UsoImplemento(models.Model):
     evento = models.ForeignKey(Evento, on_delete=models.CASCADE, related_name="implementos_usados")
     implemento = models.ForeignKey(Implemento, on_delete=models.PROTECT, related_name="usos")
     cantidad = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    precio_unitario_acordado = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+        verbose_name='Precio unitario acordado',
+    )
     observaciones = models.TextField(blank=True)
 
     def clean(self):
@@ -139,6 +141,12 @@ class UsoImplemento(models.Model):
 
     def __str__(self):
         return f"{self.implemento} usado en {self.evento}"
+
+    @property
+    def subtotal_acordado(self):
+        if self.precio_unitario_acordado is None:
+            return None
+        return self.cantidad * self.precio_unitario_acordado
 
 
 def cantidad_disponible_para_evento(
