@@ -219,6 +219,7 @@ def lista_solicitudes(request):
 
 
 @administrador_required
+@transaction.atomic
 def responder_solicitud(request, pk):
     solicitud = get_object_or_404(SolicitudCotizacion, pk=pk)
     cotizacion = Cotizacion.objects.filter(solicitud=solicitud).first()
@@ -299,6 +300,7 @@ def agregar_servicio_cotizacion(request, pk):
 
 
 @administrador_required
+@transaction.atomic
 def agregar_implemento_cotizacion(request, pk):
     cotizacion = get_object_or_404(Cotizacion, solicitud_id=pk)
     if request.method == 'POST' and not cotizacion.solicitud.evento_id and cotizacion.estado != 'REC':
