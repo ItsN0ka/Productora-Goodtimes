@@ -53,8 +53,8 @@ class Cotizacion(models.Model):
         ('REC', 'Rechazada'),
     ]
     #relacion uno a uno cada solicitud tiene una sola cotizacion
-    #CASCADE si se elimina la solicitud se elimina su cotizacion
-    solicitud = models.OneToOneField(SolicitudCotizacion, on_delete=models.CASCADE, related_name='cotizacion', verbose_name='Solicitud')
+    #PROTECT no deja eliminar la solicitud si ya tiene una cotizacion (no se pierde el historial)
+    solicitud = models.OneToOneField(SolicitudCotizacion, on_delete=models.PROTECT, related_name='cotizacion', verbose_name='Solicitud')
     #relacion uno a muchos un administrador puede preparar muchas cotizaciones
     administrador = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='cotizaciones', verbose_name='Administrador')
     descripcion = models.TextField(blank=True, verbose_name='Descripción de la propuesta')
@@ -83,7 +83,7 @@ class Cotizacion(models.Model):
 
 class DetalleServicioCotizacion(models.Model):
     cotizacion = models.ForeignKey(
-        Cotizacion, on_delete=models.CASCADE, related_name='detalles_servicios'
+        Cotizacion, on_delete=models.PROTECT, related_name='detalles_servicios'
     )
     servicio = models.ForeignKey(
         'eventos.Servicio', on_delete=models.PROTECT, related_name='detalles_cotizaciones'
@@ -106,7 +106,7 @@ class DetalleServicioCotizacion(models.Model):
 
 class DetalleImplementoCotizacion(models.Model):
     cotizacion = models.ForeignKey(
-        Cotizacion, on_delete=models.CASCADE, related_name='detalles_implementos'
+        Cotizacion, on_delete=models.PROTECT, related_name='detalles_implementos'
     )
     implemento = models.ForeignKey(
         'eventos.Implemento', on_delete=models.PROTECT, related_name='detalles_cotizaciones'
