@@ -29,7 +29,7 @@
              {% if ruta == 'panel_administrador' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▦</span> Resumen
           </a>
-          <a href="{% url 'lista_eventos' %}" class="admin-nav-link{% if ruta != 'panel_administrador' and 'resumen' not in ruta and solicitudes_url not in request.path %} is-active{% endif %}"
+          <a href="{% url 'lista_eventos' %}" class="admin-nav-link{% if ruta != 'panel_administrador' and 'resumen' not in ruta and solicitudes_url not in request.path and 'inventario' not in ruta %} is-active{% endif %}"
              {% if ruta == 'lista_eventos' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▣</span> Eventos
           </a>
@@ -40,6 +40,11 @@
           <a href="{% url 'lista_resumenes_eventos' %}" class="admin-nav-link{% if 'resumen' in ruta %} is-active{% endif %}"
              {% if ruta == 'lista_resumenes_eventos' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▥</span> Informes
+          </a>
+          <a href="{% url 'lista_inventario_implementos' %}" class="admin-nav-link{% if 'inventario' in ruta %} is-active{% endif %}"
+             {% if ruta == 'lista_inventario_implementos' %}aria-current="page"{% endif %}>
+            <span class="admin-nav-icon" aria-hidden="true">▤</span>
+            Inventario
           </a>
         </nav>
 

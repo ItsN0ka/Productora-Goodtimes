@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Sum
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from .models import (
@@ -129,6 +130,39 @@ class UsoImplemtosForm(forms.ModelForm):
 
         return cleaned_data
 
+class ImplementoInventarioForm(forms.ModelForm):
+    class Meta:
+        model = Implemento
+        fields = ("nombre", "descripcion", "cantidad_disponible", "activo")
+        widgets = {
+            "nombre": forms.TextInput(attrs={"class": "form-control"}),
+            "descripcion": forms.Textarea(attrs={"class": "form-control", "row": 3}),
+            "cantidad_disponible": forms.NumberInput(attrs={"class": "form-control", "min": 0}),
+            "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+
+    def clean_cantidad_disponible(self):
+        cantidad = self.cleaned_data["cantidad_disponible"]
+
+        if self.instance.pk:
+            reservas = (
+                UsoImplemento.objects
+                .filter(implemento=self.instance)
+                .exclude(evento__estado="cancelado")
+                .values("evento__fecha")
+                .annotate(total=Sum("cantidad"))
+            )
+            maximo_reservado = max(
+                (reservas["total"] for reservas in reservas),
+                default=0,
+            )
+
+            if cantidad < maximo_reservado:
+                raise forms.ValidationError(
+                    f"No se puede dejar el stock en {cantidad}: ya hay hasta"
+                    f"{maximo_reservado} unidad(es) reservadas para una fecha."
+                )
+        return cantidad
 
 class EditarUsoImplementoForm(forms.ModelForm):
     class Meta:

@@ -3,12 +3,13 @@ from django.contrib import messages
 from django.utils import timezone
 from django.db.models import ProtectedError, Count, Q
 from django.db.models import Sum
-from .models import Evento, DetalleEvento, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador
+from .models import Evento, DetalleEvento, Implemento, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador
 from .forms import (
     EventoForm,
     DetalleEventoForm,
     EditarDetalleEventoForm,
     UsoImplemtosForm,
+    ImplementoInventarioForm,
     EditarUsoImplementoForm,
     ParticipacionTrabajadorForm,
     EditarParticipacionTrabajadorForm,
@@ -302,6 +303,57 @@ def eliminar_uso_implemento(request, pk, uso_pk):
         return redirect("detalle_eventos", pk=evento.pk)
 
     return render(request,"eventos/implementos/uso_implemento_delete.html",{"evento": evento, "uso": uso})
+
+@administrador_required
+def lista_inventario_implementos(request):
+    implementos = Implemento.objects.order_by("nombre")
+    return render(
+        request,
+        "eventos/implementos/inventario_list.html",
+        {"implementos": implementos},
+    )
+
+
+@administrador_required
+def crear_implemento_inventario(request):
+    if request.method == "POST":
+        form = ImplementoInventarioForm(request.POST)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Implemento registrado correctamente.")
+            return redirect("lista_inventario_implementos")
+    else:
+        form = ImplementoInventarioForm()
+
+    return render(
+        request,
+        "eventos/implementos/inventario_form.html",
+        {"form": form, "titulo": "Agregar implemento"},
+    )
+
+
+@administrador_required
+def editar_implemento_inventario(request, pk):
+    implemento = get_object_or_404(Implemento, pk=pk)
+
+    if request.method == "POST":
+        form = ImplementoInventarioForm(request.POST, instance=implemento)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Implemento y stock actualizados.")
+            return redirect("lista_inventario_implementos")
+    else:
+        form = ImplementoInventarioForm(instance=implemento)
+
+    return render(
+        request,
+        "eventos/implementos/inventario_form.html",
+        {
+            "form": form,
+            "titulo": "Editar implemento",
+            "implemento": implemento,
+        },
+    )
 
 @administrador_required
 def agregar_trabajador_evento(request, pk):
