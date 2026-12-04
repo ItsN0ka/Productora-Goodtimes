@@ -5,6 +5,7 @@
       <li>
         <strong>{{ participacion.trabajador.username }}</strong><span class="record-meta">{{ participacion.tarea }}</span>
         {% if participacion.observaciones %}<p class="mb-0">{{ participacion.observaciones }}</p>{% endif %}
+        <p class="mb-0">Pago: {% if participacion.pagado %}pagado{% else %}pendiente{% endif %} · ${{ participacion.monto_pago }}</p>
         {% if participacion.feedback %}
           <p class="mb-0">Calificación {{ participacion.feedback.calificacion }}/5
             {% if participacion.feedback.comentario %} · {{ participacion.feedback.comentario }}{% endif %}

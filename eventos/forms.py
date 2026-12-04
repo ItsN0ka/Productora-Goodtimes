@@ -193,11 +193,14 @@ class ParticipacionTrabajadorForm(forms.ModelForm):
 class EditarParticipacionTrabajadorForm(forms.ModelForm):
     class Meta:
         model = ParticipacionTrabajador
-        fields = ("trabajador", "tarea", "observaciones")
+        fields = ("trabajador", "tarea", "observaciones", "monto_pago", "pagado", "fecha_pago")
         widgets = {
             "trabajador": forms.Select(attrs={"class": "form-select"}),
             "tarea": forms.TextInput(attrs={"class": "form-control"}),
             "observaciones": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+            "monto_pago": forms.NumberInput(attrs={"class": "form-control", "min": 0}),
+            "pagado": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "fecha_pago": forms.DateInput(attrs={"class": "form-control", "type": "date"}, format = "%Y-%m-%d"),
         }
 
     def __init__(self, *args, evento=None, **kwargs):
