@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.db.models import ProtectedError, Count, Q
 from django.db.models import Sum
@@ -447,3 +448,55 @@ def registrar_feedback_trabajador(request, evento_pk, participacion_pk):
         form = FeedbackTrabajadorForm()
 
     return render(request,"eventos/trabajadores/evento_feedback.html",{"evento": evento,"participacion": participacion,"form": form})
+
+#VISTA DEL TRABAJADOR
+def _es_trabajador(request):
+    """Devuelve True si el usuario que inicio sesion tiene el rol Trabajador"""
+    return Perfil.objects.filter(user=request.user, rol__nombre="Trabajador").exists()
+
+@login_required(login_url="iniciar_sesion")
+def mis_eventos_trabajador(request):
+    #si no es trabajador no puede entrar
+    if not _es_trabajador(request):
+        return render(request, "registro/acceso_restringido.html", status=403)
+    hoy = timezone.localdate()
+    #busca solo las participaciones del trabajador que inicio sesion
+    participaciones = ParticipacionTrabajador.objects.filter(trabajador=request.user).select_related("evento")
+    #separa los eventos que vienen de los que ya pasaron
+    proximos = participaciones.filter(evento__fecha__gte=hoy).order_by("evento__fecha", "evento__hora")
+    historial = participaciones.filter(evento__fecha__lt=hoy).order_by("-evento__fecha", "-evento__hora")
+    #recorre las participaciones para contar los pagos pendientes y sumar lo pagado
+    pagos_pendientes = 0
+    total_pagado = 0
+    for participacion in participaciones:
+        if participacion.pagado:
+            total_pagado += participacion.monto_pago
+        #un evento cancelado no queda con pago pendiente
+        elif participacion.evento.estado != Evento.Estado.CANCELADO:
+            pagos_pendientes += 1
+    return render(request, "eventos/trabajadores/mis_eventos.html",
+                  {"proximos": proximos,
+                   "historial": historial,
+                   "total_eventos": participaciones.count(),
+                   "pagos_pendientes": pagos_pendientes,
+                   "total_pagado": total_pagado,
+                   })
+
+@login_required(login_url="iniciar_sesion")
+def detalle_evento_trabajador(request, pk):
+    #si no es trabajador no puede entrar
+    if not _es_trabajador(request):
+        return render(request, "registro/acceso_restringido.html", status=403)
+    #busca el evento solo dentro de las participaciones del trabajador, si no es suyo da 404
+    participacion = get_object_or_404(
+        ParticipacionTrabajador.objects.select_related("evento"),
+        evento_id=pk,
+        trabajador=request.user,
+    )
+    #los otros trabajadores del mismo evento, sin contarse a si mismo
+    companeros = participacion.evento.participaciones.select_related("trabajador").exclude(pk=participacion.pk)
+    return render(request, "eventos/trabajadores/detalle_evento_trabajador.html",
+                  {"participacion": participacion,
+                   "evento": participacion.evento,
+                   "companeros": companeros,
+                   })

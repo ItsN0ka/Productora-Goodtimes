@@ -25,6 +25,9 @@ def _redirigir_acceso(rol, destino):
         return redirect("panel_administrador")
     if rol == "Cliente":
         return redirect("mis_cotizaciones")
+    #el trabajador va directo a sus eventos
+    if rol == "Trabajador":
+        return redirect("mis_eventos_trabajador")
     return redirect("acceso_restringido")
 
 

@@ -238,6 +238,21 @@ class EditarParticipacionTrabajadorForm(forms.ModelForm):
                     "No puedes cambiar al trabajador porque esta participación ya tiene feedback.",
                 )
 
+        #validaciones del pago del trabajador
+        monto_pago = cleaned_data.get("monto_pago")
+        pagado = cleaned_data.get("pagado")
+        fecha_pago = cleaned_data.get("fecha_pago")
+        if monto_pago is not None and monto_pago > 10000000:
+            self.add_error("monto_pago", "El monto no puede ser mayor a $10000000.")
+        if pagado and not monto_pago:
+            self.add_error("monto_pago", "Para marcarlo como pagado el monto debe ser mayor a 0.")
+        if pagado and not fecha_pago:
+            self.add_error("fecha_pago", "Indica la fecha en que se pagó.")
+        if fecha_pago and not pagado:
+            self.add_error("pagado", "Si tiene fecha de pago, márcalo como pagado.")
+        if fecha_pago and fecha_pago > timezone.localdate():
+            self.add_error("fecha_pago", "La fecha de pago no puede ser futura.")
+
         return cleaned_data
 
 

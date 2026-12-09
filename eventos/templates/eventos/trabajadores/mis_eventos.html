@@ -1,0 +1,71 @@
+{% extends "eventos/base.html" %}
+
+{% block titulo %}Mis eventos{% endblock %}
+
+{% block contenido %}
+  <header class="page-heading page-hero">
+    <div>
+      <h1>Mis eventos</h1>
+      <p>Revisa los eventos a los que fuiste asignado, tu tarea y el estado de tu pago.</p>
+    </div>
+  </header>
+  <dl class="dashboard-metrics" aria-label="Resumen de mis eventos">
+    <div class="surface"><dt>Eventos asignados</dt><dd>{{ total_eventos }}</dd></div>
+    <div class="surface"><dt>Pagos pendientes</dt><dd>{{ pagos_pendientes }}</dd></div>
+    <div class="surface"><dt>Total pagado</dt><dd>${{ total_pagado }}</dd></div>
+  </dl>
+
+  <section class="surface data-panel">
+    <header class="panel-header"><h2>Próximos eventos</h2></header>
+    {% if proximos %}
+      <div class="table-responsive">
+        <table class="table data-table">
+          <thead>
+            <tr><th>Evento</th><th>Fecha</th><th>Tarea</th><th>Estado</th><th>Pago</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for participacion in proximos %}
+              <tr>
+                <td><strong>{{ participacion.evento.nombre }}</strong><small>{{ participacion.evento.lugar }}</small></td>
+                <td>{{ participacion.evento.fecha|date:"d/m/Y" }} {{ participacion.evento.hora|time:"H:i" }}</td>
+                <td>{{ participacion.tarea }}</td>
+                <td>{% include "eventos/estado.html" with objeto=participacion.evento only %}</td>
+                <td>{% if participacion.pagado %}<span class="status status-success">Pagado</span>{% else %}<span class="status status-warning">Pendiente</span>{% endif %} ${{ participacion.monto_pago }}</td>
+                <td><a href="{% url 'detalle_evento_trabajador' participacion.evento.pk %}" class="btn btn-outline-primary btn-sm">Ver detalle</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">No tienes eventos próximos.</p>
+    {% endif %}
+  </section>
+
+  <section class="surface data-panel">
+    <header class="panel-header"><h2>Historial</h2></header>
+    {% if historial %}
+      <div class="table-responsive">
+        <table class="table data-table">
+          <thead>
+            <tr><th>Evento</th><th>Fecha</th><th>Tarea</th><th>Estado</th><th>Pago</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for participacion in historial %}
+              <tr>
+                <td><strong>{{ participacion.evento.nombre }}</strong><small>{{ participacion.evento.lugar }}</small></td>
+                <td>{{ participacion.evento.fecha|date:"d/m/Y" }} {{ participacion.evento.hora|time:"H:i" }}</td>
+                <td>{{ participacion.tarea }}</td>
+                <td>{% include "eventos/estado.html" with objeto=participacion.evento only %}</td>
+                <td>{% if participacion.pagado %}<span class="status status-success">Pagado</span>{% else %}<span class="status status-warning">Pendiente</span>{% endif %} ${{ participacion.monto_pago }}</td>
+                <td><a href="{% url 'detalle_evento_trabajador' participacion.evento.pk %}" class="btn btn-outline-primary btn-sm">Ver detalle</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">Aún no tienes eventos realizados.</p>
+    {% endif %}
+  </section>
+{% endblock %}
