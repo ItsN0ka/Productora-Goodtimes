@@ -56,6 +56,9 @@
               {% elif rol == "Cliente" %}
                 <li><a class="nav-link {% if '/cotizar/' in request.path %}active{% endif %}"
                        href="{{ inicio_cliente }}" {% if ruta == 'mis_cotizaciones' %}aria-current="page"{% endif %}>Mis cotizaciones</a></li>
+              {% elif rol == "Trabajador" %}
+                <li><a class="nav-link {% if '/trabajador/' in request.path %}active{% endif %}"
+                       href="{% url 'mis_eventos_trabajador' %}" {% if ruta == 'mis_eventos_trabajador' %}aria-current="page"{% endif %}>Mis eventos</a></li>
               {% endif %}
             </ul>
 

@@ -174,6 +174,9 @@ class ParticipacionTrabajador(models.Model):
     trabajador = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="participaciones_eventos")
     tarea = models.CharField(max_length=150)
     observaciones = models.TextField(blank=True)
+    monto_pago = models.PositiveIntegerField(default=0, verbose_name='Monto a pagar')
+    pagado = models.BooleanField(default=False, verbose_name='Pagado')
+    fecha_pago = models.DateField(null=True, blank=True, verbose_name='Fecha de pago')
 
     class Meta:
         constraints = [

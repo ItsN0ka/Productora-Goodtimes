@@ -28,4 +28,7 @@ urlpatterns = [
     path("<int:pk>/participaciones/<int:participacion_pk>/editar/", views.editar_participacion_trabajador, name="editar_participacion_trabajador"),
     path("<int:pk>/participaciones/<int:participacion_pk>/eliminar/", views.eliminar_participacion_trabajador, name="eliminar_participacion_trabajador"),
     path("<int:evento_pk>/participaciones/<int:participacion_pk>/feedback/",views.registrar_feedback_trabajador,name="registrar_feedback_trabajador"),
+    #vista del trabajador
+    path("trabajador/mis-eventos/", views.mis_eventos_trabajador, name="mis_eventos_trabajador"),
+    path("trabajador/eventos/<int:pk>/", views.detalle_evento_trabajador, name="detalle_evento_trabajador"),
 ]

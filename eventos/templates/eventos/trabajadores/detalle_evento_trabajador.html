@@ -1,0 +1,43 @@
+{% extends "eventos/base.html" %}
+
+{% block titulo %}{{ evento.nombre }}{% endblock %}
+
+{% block contenido %}
+  <header class="page-heading page-hero">
+    <div>
+      <a class="back-link" href="{% url 'mis_eventos_trabajador' %}"><span aria-hidden="true">←</span> Mis eventos</a>
+      <h1>{{ evento.nombre }}</h1>
+      <p>{{ evento.fecha|date:"d/m/Y" }}{% if evento.hora %} · {{ evento.hora|time:"H:i" }}{% endif %} · {{ evento.lugar }}</p>
+    </div>
+    <div class="button-group">{% include "eventos/estado.html" with objeto=evento only %}</div>
+  </header>
+
+  <section class="surface detail-panel">
+    <h2>Datos del evento</h2>
+    <dl class="facts">
+      <div><dt>Tipo</dt><dd>{{ evento.tipo }}</dd></div>
+      <div><dt>Asistentes</dt><dd>{{ evento.cantidad_asistencia|default:"Sin dato" }}</dd></div>
+      <div class="fact-wide"><dt>Descripción</dt><dd>{{ evento.descripcion|default:"Sin descripción"|linebreaksbr }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="surface detail-panel">
+    <h2>Mi participación</h2>
+    <dl class="facts">
+      <div><dt>Tarea</dt><dd>{{ participacion.tarea }}</dd></div>
+      <div><dt>Pago</dt><dd>{% if participacion.pagado %}Pagado{% if participacion.fecha_pago %} el {{ participacion.fecha_pago|date:"d/m/Y" }}{% endif %}{% else %}Pendiente{% endif %} · ${{ participacion.monto_pago }}</dd></div>
+      <div class="fact-wide"><dt>Observaciones del administrador</dt><dd>{{ participacion.observaciones|default:"Sin observaciones"|linebreaksbr }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="surface detail-panel">
+    <h2>Compañeros en este evento</h2>
+    <ul class="record-list">
+      {% for companero in companeros %}
+        <li><strong>{{ companero.trabajador.username }}</strong><span class="record-meta">{{ companero.tarea }}</span></li>
+      {% empty %}
+        <li class="empty-state">Eres el único trabajador asignado.</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}
