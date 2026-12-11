@@ -93,14 +93,50 @@ class DetalleEvento(models.Model):
         return f"{self.servicio} - {self.evento}"
 
 class Implemento(models.Model):
+    class EstadoMantenimiento(models.TextChoices):
+        OPERATIVO = "operativo", "Operativo"
+        REVISION = "revision", "Revisión"
+        EN_REPARACION = "en_reparacion", "En reparación"
+        FUERA_SERVICIO = "fuera_servicio", "Fuera de Servicio"
+
+    class PrioridadMantenimiento(models.TextChoices):
+        BAJO = "bajo", "Bajo"
+        MEDIO = "medio", "Medio"
+        ALTO = "alto", "Alto"
+        URGENTE = "urgente", "Urgente"
+
     nombre = models.CharField(max_length=100, unique=True)
     descripcion = models.TextField(blank=True)
     cantidad_disponible = models.PositiveIntegerField(default=0)
     activo = models.BooleanField(default=True)
+    estado_mantenimiento = models.CharField(
+        max_length=20,
+        choices=EstadoMantenimiento.choices,
+        default=EstadoMantenimiento.OPERATIVO,
+        verbose_name="Estado de mantenimiento",
+    )
+    zona_mantenimiento = models.CharField(
+        max_length=120, blank=True, verbose_name="Zona"
+    )
+    nota_mantenimiento = models.TextField(
+        blank=True, verbose_name="Nota de mantenimiento"
+    )
+    prioridad_mantenimiento = models.CharField(
+        max_length=10,
+        choices=PrioridadMantenimiento.choices,
+        default=PrioridadMantenimiento.BAJO,
+        verbose_name="Prioridad",
+    )
+    fecha_ingreso = models.DateField(
+        default=timezone.localdate,
+        verbose_name="Fecha de ingreso a mantenimiento",
+    )
+    fecha_limite_mantenimiento = models.DateField(
+        null=True, blank=True, verbose_name="Fecha límite"
+    )
 
     def __str__(self):
         return self.nombre
-
 class UsoImplemento(models.Model):
     evento = models.ForeignKey(Evento, on_delete=models.CASCADE, related_name="implementos_usados")
     implemento = models.ForeignKey(Implemento, on_delete=models.PROTECT, related_name="usos")

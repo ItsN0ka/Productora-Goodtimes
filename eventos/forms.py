@@ -264,3 +264,82 @@ class FeedbackTrabajadorForm(forms.ModelForm):
             "calificacion": forms.NumberInput(attrs={"class": "form-control", "min": 1, "max": 5}),
             "comentario": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
         }
+
+class AgregarMantenimientoForm(forms.Form):
+    implemento = forms.ModelChoiceField(
+        queryset=Implemento.objects.none(),
+        label="Implemento",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    zona_mantenimiento = forms.CharField(
+        max_length=120,
+        label="Zona",
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    nota_mantenimiento = forms.CharField(
+        required=False,
+        label="Nota de mantenimiento",
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+    )
+    prioridad_mantenimiento = forms.ChoiceField(
+        choices=Implemento.PrioridadMantenimiento.choices,
+        initial=Implemento.PrioridadMantenimiento.BAJO,
+        label="Prioridad",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    fecha_ingreso = forms.DateField(
+        label="Fecha de ingreso a mantenimiento",
+        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+    )
+    fecha_limite_mantenimiento = forms.DateField(
+        label="Fecha límite",
+        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["implemento"].queryset = Implemento.objects.filter(
+            activo=True,
+            estado_mantenimiento=Implemento.EstadoMantenimiento.OPERATIVO,
+        ).order_by("nombre")
+        fecha_minima = timezone.localdate().isoformat()
+        self.fields["fecha_ingreso"].widget.attrs["min"] = fecha_minima
+        self.fields["fecha_limite_mantenimiento"].widget.attrs["min"] = fecha_minima
+
+    def clean_fecha_ingreso(self):
+        fecha = self.cleaned_data["fecha_ingreso"]
+        if fecha < timezone.localdate():
+            raise forms.ValidationError(
+                "La fecha de ingreso no puede ser una fecha pasada."
+            )
+        return fecha
+
+    def clean_fecha_limite_mantenimiento(self):
+        fecha = self.cleaned_data["fecha_limite_mantenimiento"]
+        if fecha < timezone.localdate():
+            raise forms.ValidationError(
+                "La fecha límite no puede ser una fecha pasada."
+            )
+        return fecha
+
+    def clean(self):
+        cleaned_data = super().clean()
+        ingreso = cleaned_data.get("fecha_ingreso")
+        limite = cleaned_data.get("fecha_limite_mantenimiento")
+        if ingreso and limite and limite < ingreso:
+            self.add_error(
+                "fecha_limite_mantenimiento",
+                "La fecha límite debe ser igual o posterior a la fecha de ingreso.",
+            )
+        return cleaned_data
+
+
+class EstadoMantenimientoForm(forms.ModelForm):
+    class Meta:
+        model = Implemento
+        fields = ("estado_mantenimiento",)
+        widgets = {
+            "estado_mantenimiento": forms.Select(
+                attrs={"class": "form-select"}
+            ),
+        }

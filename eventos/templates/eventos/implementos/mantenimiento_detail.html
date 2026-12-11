@@ -1,0 +1,39 @@
+{% extends "eventos/base_administrador.html" %}
+
+{% block titulo %}Detalle de mantenimiento{% endblock %}
+
+{% block contenido %}
+<section class="surface detail-panel">
+  <header class="page-heading">
+    <div>
+      <h1>Detalle de mantenimiento</h1>
+      <p>{{ implemento.nombre }}</p>
+    </div>
+    <a href="{% url 'lista_inventario_mantenimiento' %}"
+       class="btn btn-outline-secondary">Volver</a>
+  </header>
+
+  <dl class="facts">
+    <div><dt>ID del implemento</dt><dd>{{ implemento.pk }}</dd></div>
+    <div><dt>Nombre</dt><dd>{{ implemento.nombre }}</dd></div>
+    <div><dt>Estado</dt><dd>{{ implemento.get_estado_mantenimiento_display }}</dd></div>
+    <div><dt>Zona</dt><dd>{{ implemento.zona_mantenimiento|default:"Sin zona" }}</dd></div>
+    <div><dt>Nota</dt><dd>{{ implemento.nota_mantenimiento|default:"Sin nota"|linebreaksbr }}</dd></div>
+    <div><dt>Prioridad</dt><dd>{{ implemento.get_prioridad_mantenimiento_display }}</dd></div>
+    <div><dt>Fecha de ingreso</dt><dd>{{ implemento.fecha_ingreso|date:"d/m/Y" }}</dd></div>
+    <div><dt>Fecha límite</dt><dd>{{ implemento.fecha_limite_mantenimiento|date:"d/m/Y"|default:"Sin fecha" }}</dd></div>
+  </dl>
+
+  <hr>
+  <h2>Cambiar únicamente el estado</h2>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.estado_mantenimiento.label_tag }}
+    {{ form.estado_mantenimiento }}
+    {% for error in form.estado_mantenimiento.errors %}
+      <div class="invalid-feedback d-block">{{ error }}</div>
+    {% endfor %}
+    <button type="submit" class="btn btn-primary mt-3">Guardar estado</button>
+  </form>
+</section>
+{% endblock %}
