@@ -23,6 +23,9 @@ urlpatterns = [
     path("inventario/implementos/",views.lista_inventario_implementos,name="lista_inventario_implementos"),
     path("inventario/implementos/crear/",views.crear_implemento_inventario,name="crear_implemento_inventario"),
     path("inventario/implementos/<int:pk>/editar/",views.editar_implemento_inventario,name="editar_implemento_inventario"),
+    path("inventario/mantenimiento/", views.lista_mantenimientos_implementos, name="lista_inventario_mantenimiento"),
+    path("inventario/mantenimiento/agregar/", views.crear_mantenimiento_implemento, name="crear_mantenimiento_implemento"),
+    path("inventario/mantenimiento/<int:pk>/", views.detalle_mantenimiento_implemento, name="detalle_mantenimiento_implemento"),
     #trabajador
     path("<int:pk>/agregar-trabajador/",views.agregar_trabajador_evento,name="agregar_trabajador_evento"),
     path("<int:pk>/participaciones/<int:participacion_pk>/editar/", views.editar_participacion_trabajador, name="editar_participacion_trabajador"),

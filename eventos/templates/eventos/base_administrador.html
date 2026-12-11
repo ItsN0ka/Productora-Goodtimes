@@ -29,7 +29,7 @@
              {% if ruta == 'panel_administrador' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▦</span> Resumen
           </a>
-          <a href="{% url 'lista_eventos' %}" class="admin-nav-link{% if ruta != 'panel_administrador' and 'resumen' not in ruta and solicitudes_url not in request.path and 'inventario' not in ruta %} is-active{% endif %}"
+          <a href="{% url 'lista_eventos' %}" class="admin-nav-link{% if ruta != 'panel_administrador' and 'resumen' not in ruta and solicitudes_url not in request.path and 'inventario' not in ruta and 'mantenimiento' not in ruta %} is-active{% endif %}"
              {% if ruta == 'lista_eventos' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▣</span> Eventos
           </a>
@@ -41,10 +41,16 @@
              {% if ruta == 'lista_resumenes_eventos' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▥</span> Informes
           </a>
-          <a href="{% url 'lista_inventario_implementos' %}" class="admin-nav-link{% if 'inventario' in ruta %} is-active{% endif %}"
+          <a href="{% url 'lista_inventario_implementos' %}" class="admin-nav-link{% if ruta == 'lista_inventario_implementos' %} is-active{% endif %}"
              {% if ruta == 'lista_inventario_implementos' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▤</span>
             Inventario
+          </a>
+          <a href="{% url 'lista_inventario_mantenimiento' %}"
+            class="admin-nav-link{% if ruta == 'lista_inventario_mantenimiento' or ruta == 'crear_mantenimiento_implemento' or ruta == 'detalle_mantenimiento_implemento' %} is-active{% endif %}"
+            {% if ruta == 'lista_inventario_mantenimiento' %}aria-current="page"{% endif %}>
+            <span class="admin-nav-icon" aria-hidden="true">⚙</span>
+            Mantenimiento
           </a>
         </nav>
 
@@ -73,11 +79,6 @@
           <time datetime="{% now 'Y-m-d' %}">{% now "j \d\e F \d\e Y" %}</time>
         </div>
       </div>
-      {% if ruta != "crear_eventos" %}
-        <a class="btn btn-primary btn-sm admin-new-event" href="{% url 'crear_eventos' %}">
-          <span aria-hidden="true">+</span> Nuevo evento
-        </a>
-      {% endif %}
     </header>
   {% endwith %}
 {% endblock %}

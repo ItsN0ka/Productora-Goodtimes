@@ -1,0 +1,18 @@
+{% extends "eventos/base_administrador.html" %}
+
+{% block titulo %}Agregar a mantenimiento{% endblock %}
+
+{% block contenido %}
+<section class="surface detail-panel">
+  <h1>Agregar implemento a mantenimiento</h1>
+  <p>Selecciona un implemento existente e ingresa sus datos de mantenimiento.</p>
+
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="btn btn-primary">Guardar</button>
+    <a href="{% url 'lista_inventario_mantenimiento' %}"
+       class="btn btn-outline-secondary">Cancelar</a>
+  </form>
+</section>
+{% endblock %}

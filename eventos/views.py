@@ -14,6 +14,8 @@ from .forms import (
     ParticipacionTrabajadorForm,
     EditarParticipacionTrabajadorForm,
     FeedbackTrabajadorForm,
+    EstadoMantenimientoForm,
+    AgregarMantenimientoForm,
 )
 from registro.models import Perfil
 from .decorators import administrador_required
@@ -353,6 +355,65 @@ def editar_implemento_inventario(request, pk):
             "titulo": "Editar implemento",
             "implemento": implemento,
         },
+    )
+
+@administrador_required
+def lista_mantenimientos_implementos(request):
+    implementos = Implemento.objects.exclude(
+        estado_mantenimiento=Implemento.EstadoMantenimiento.OPERATIVO
+    ).order_by("pk")
+    return render(
+        request,
+        "eventos/implementos/mantenimiento_list.html",
+        {"implementos": implementos},
+    )
+
+
+@administrador_required
+def crear_mantenimiento_implemento(request):
+    if request.method == "POST":
+        form = AgregarMantenimientoForm(request.POST)
+        if form.is_valid():
+            implemento = form.cleaned_data["implemento"]
+            implemento.estado_mantenimiento = Implemento.EstadoMantenimiento.REVISION
+            implemento.zona_mantenimiento = form.cleaned_data["zona_mantenimiento"]
+            implemento.nota_mantenimiento = form.cleaned_data["nota_mantenimiento"]
+            implemento.prioridad_mantenimiento = form.cleaned_data["prioridad_mantenimiento"]
+            implemento.fecha_ingreso = form.cleaned_data["fecha_ingreso"]
+            implemento.fecha_limite_mantenimiento = form.cleaned_data[
+                "fecha_limite_mantenimiento"
+            ]
+            implemento.full_clean()
+            implemento.save()
+            messages.success(request, "El implemento fue agregado a mantenimiento.")
+            return redirect("lista_inventario_mantenimiento")
+    else:
+        form = AgregarMantenimientoForm()
+
+    return render(
+        request,
+        "eventos/implementos/mantenimiento_form.html",
+        {"form": form},
+    )
+
+
+@administrador_required
+def detalle_mantenimiento_implemento(request, pk):
+    implemento = get_object_or_404(Implemento, pk=pk)
+
+    if request.method == "POST":
+        form = EstadoMantenimientoForm(request.POST, instance=implemento)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "El estado de mantenimiento fue actualizado.")
+            return redirect("lista_inventario_mantenimiento")
+    else:
+        form = EstadoMantenimientoForm(instance=implemento)
+
+    return render(
+        request,
+        "eventos/implementos/mantenimiento_detail.html",
+        {"implemento": implemento, "form": form},
     )
 
 @administrador_required

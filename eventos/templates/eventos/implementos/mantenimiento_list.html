@@ -1,0 +1,51 @@
+{% extends "eventos/base_administrador.html" %}
+
+{% block titulo %}Mantenimiento de implementos{% endblock %}
+
+{% block contenido %}
+<header class="page-heading page-hero">
+  <div>
+    <h1>Mantenimiento de implementos</h1>
+    <p>Consulta los implementos que están en mantenimiento.</p>
+  </div>
+  <a href="{% url 'crear_mantenimiento_implemento' %}" class="btn btn-primary">
+    Agregar a mantenimiento
+  </a>
+</header>
+
+<section class="surface data-panel">
+  {% if implementos %}
+    <div class="table-responsive data-scroll">
+      <table class="table data-table">
+        <thead>
+          <tr>
+            <th>ID del implemento</th>
+            <th>Nombre</th>
+            <th>Prioridad</th>
+            <th>Fecha de ingreso</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for implemento in implementos %}
+            <tr>
+              <td>{{ implemento.pk }}</td>
+              <td>{{ implemento.nombre }}</td>
+              <td>{{ implemento.get_prioridad_mantenimiento_display }}</td>
+              <td>{{ implemento.fecha_ingreso|date:"d/m/Y" }}</td>
+              <td>
+                <a href="{% url 'detalle_mantenimiento_implemento' implemento.pk %}"
+                   class="btn btn-outline-primary btn-sm">
+                  Ver detalle
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty-state">No hay implementos en mantenimiento.</p>
+  {% endif %}
+</section>
+{% endblock %}
