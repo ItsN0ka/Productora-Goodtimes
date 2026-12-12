@@ -68,6 +68,8 @@
                   <a class="btn btn-primary btn-sm" href="{% url 'panel_administrador' %}">Ir al panel</a>
                 {% elif ruta == 'inicio' and rol == "Cliente" %}
                   <a class="btn btn-primary btn-sm" href="{{ inicio_cliente }}">Mis cotizaciones</a>
+                {% elif ruta == 'inicio' and rol == "Trabajador" %}
+                  <a class="btn btn-primary btn-sm" href="{% url 'mis_eventos_trabajador' %}">Panel Trabajador</a>
                 {% else %}
                   <span class="account-details">
                     <span class="account-avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
