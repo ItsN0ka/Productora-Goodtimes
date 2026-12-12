@@ -108,6 +108,10 @@ class Implemento(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
     descripcion = models.TextField(blank=True)
     cantidad_disponible = models.PositiveIntegerField(default=0)
+    stock_minimo = models.PositiveIntegerField(default=0, verbose_name="Stock mínimo")
+    cantidad_en_mantenimiento = models.PositiveIntegerField(
+        default=0, verbose_name="Unidades en mantenimiento"
+    )
     activo = models.BooleanField(default=True)
     estado_mantenimiento = models.CharField(
         max_length=20,
@@ -135,8 +139,65 @@ class Implemento(models.Model):
         null=True, blank=True, verbose_name="Fecha límite"
     )
 
+    def clean(self):
+        super().clean()
+        if self.cantidad_en_mantenimiento > self.cantidad_disponible:
+            raise ValidationError({
+                "cantidad_en_mantenimiento": (
+                    "Las unidades en mantenimiento no pueden superar el stock total."
+                )
+            })
+
     def __str__(self):
         return self.nombre
+class MovimientoInventario(models.Model):
+    class Tipo(models.TextChoices):
+        STOCK_INICIAL = "stock_inicial", "Stock inicial"
+        COMPRA = "compra", "Compra"
+        BAJA_DANIO = "baja_danio", "Baja por daño"
+        BAJA_PERDIDA = "baja_perdida", "Baja por pérdida"
+        AJUSTE_ENTRADA = "ajuste_entrada", "Ajuste de inventario (entrada)"
+        AJUSTE_SALIDA = "ajuste_salida", "Ajuste de inventario (salida)"
+
+    ENTRADAS = (
+        Tipo.STOCK_INICIAL,
+        Tipo.COMPRA,
+        Tipo.AJUSTE_ENTRADA,
+    )
+
+    implemento = models.ForeignKey(
+        Implemento, on_delete=models.PROTECT, related_name="movimientos"
+    )
+    tipo = models.CharField(max_length=20, choices=Tipo.choices)
+    cantidad = models.PositiveIntegerField()
+    motivo = models.TextField()
+    evento = models.ForeignKey(
+        Evento, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="movimientos_inventario",
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="movimientos_inventario",
+    )
+    fecha = models.DateTimeField(auto_now_add=True)
+    stock_resultante = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ("-fecha", "-pk")
+
+    @classmethod
+    def es_entrada(cls, tipo):
+        return tipo in cls.ENTRADAS
+
+    @property
+    def cantidad_firmada(self):
+        signo = "+" if self.es_entrada(self.tipo) else "-"
+        return f"{signo}{self.cantidad}"
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} · {self.implemento.nombre}"
+
+
 class UsoImplemento(models.Model):
     evento = models.ForeignKey(Evento, on_delete=models.CASCADE, related_name="implementos_usados")
     implemento = models.ForeignKey(Implemento, on_delete=models.PROTECT, related_name="usos")
@@ -203,7 +264,12 @@ def cantidad_disponible_para_evento(
         reservas = reservas.exclude(evento_id=excluir_evento_id)
 
     cantidad_reservada = reservas.aggregate(total=Sum("cantidad"))["total"] or 0
-    return max(0, implemento.cantidad_disponible - cantidad_reservada)
+    return max(
+        0,
+        implemento.cantidad_disponible
+        - implemento.cantidad_en_mantenimiento
+        - cantidad_reservada,
+    )
 
 class ParticipacionTrabajador(models.Model):
     evento = models.ForeignKey(Evento, on_delete=models.CASCADE, related_name="participaciones")
