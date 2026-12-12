@@ -3,11 +3,11 @@
 {% block titulo %}Agregar a mantenimiento{% endblock %}
 
 {% block contenido %}
-<section class="surface detail-panel">
+<section class="surface detail-panel equipment-form-card">
   <h1>Agregar implemento a mantenimiento</h1>
-  <p>Selecciona un implemento existente e ingresa sus datos de mantenimiento.</p>
+  <p>Selecciona el implemento y cuántas unidades ingresan a mantenimiento.</p>
 
-  <form method="post">
+  <form method="post" class="equipment-form">
     {% csrf_token %}
     {{ form.as_p }}
     <button type="submit" class="btn btn-primary">Guardar</button>

@@ -6,6 +6,7 @@ from .models import (
     Evento,
     DetalleEvento,
     Implemento,
+    MovimientoInventario,
     UsoImplemento,
     ParticipacionTrabajador,
     FeedbackTrabajador,
@@ -131,38 +132,55 @@ class UsoImplemtosForm(forms.ModelForm):
         return cleaned_data
 
 class ImplementoInventarioForm(forms.ModelForm):
+    cantidad_inicial = forms.IntegerField(
+        min_value=0,
+        initial=0,
+        label="Stock inicial",
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": 0}),
+    )
+
     class Meta:
         model = Implemento
-        fields = ("nombre", "descripcion", "cantidad_disponible", "activo")
+        fields = ("nombre", "descripcion", "stock_minimo", "activo")
         widgets = {
             "nombre": forms.TextInput(attrs={"class": "form-control"}),
-            "descripcion": forms.Textarea(attrs={"class": "form-control", "row": 3}),
-            "cantidad_disponible": forms.NumberInput(attrs={"class": "form-control", "min": 0}),
+            "descripcion": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+            "stock_minimo": forms.NumberInput(attrs={"class": "form-control", "min": 0}),
             "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
-    def clean_cantidad_disponible(self):
-        cantidad = self.cleaned_data["cantidad_disponible"]
-
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
         if self.instance.pk:
-            reservas = (
-                UsoImplemento.objects
-                .filter(implemento=self.instance)
-                .exclude(evento__estado="cancelado")
-                .values("evento__fecha")
-                .annotate(total=Sum("cantidad"))
-            )
-            maximo_reservado = max(
-                (reservas["total"] for reservas in reservas),
-                default=0,
-            )
+            self.fields.pop("cantidad_inicial")
 
-            if cantidad < maximo_reservado:
-                raise forms.ValidationError(
-                    f"No se puede dejar el stock en {cantidad}: ya hay hasta"
-                    f"{maximo_reservado} unidad(es) reservadas para una fecha."
-                )
-        return cantidad
+
+class MovimientoInventarioForm(forms.ModelForm):
+    cantidad = forms.IntegerField(
+        min_value=1,
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": 1}),
+    )
+
+    class Meta:
+        model = MovimientoInventario
+        fields = ("tipo", "cantidad", "motivo", "evento")
+        widgets = {
+            "tipo": forms.Select(attrs={"class": "form-select"}),
+            "motivo": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+            "evento": forms.Select(attrs={"class": "form-select"}),
+        }
+
+    def __init__(self, *args, implemento=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.implemento = implemento
+        self.fields["tipo"].choices = [
+            (value, label)
+            for value, label in MovimientoInventario.Tipo.choices
+            if value != MovimientoInventario.Tipo.STOCK_INICIAL
+        ]
+        self.fields["evento"].required = False
+        self.fields["evento"].queryset = Evento.objects.order_by("-fecha", "nombre")
+
 
 class EditarUsoImplementoForm(forms.ModelForm):
     class Meta:
@@ -281,6 +299,11 @@ class AgregarMantenimientoForm(forms.Form):
         label="Nota de mantenimiento",
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
     )
+    cantidad_en_mantenimiento = forms.IntegerField(
+        min_value=1,
+        label="Unidades que ingresan a mantenimiento",
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": 1}),
+    )
     prioridad_mantenimiento = forms.ChoiceField(
         choices=Implemento.PrioridadMantenimiento.choices,
         initial=Implemento.PrioridadMantenimiento.BAJO,
@@ -326,6 +349,13 @@ class AgregarMantenimientoForm(forms.Form):
         cleaned_data = super().clean()
         ingreso = cleaned_data.get("fecha_ingreso")
         limite = cleaned_data.get("fecha_limite_mantenimiento")
+        implemento = cleaned_data.get("implemento")
+        cantidad = cleaned_data.get("cantidad_en_mantenimiento")
+        if implemento and cantidad and cantidad > implemento.cantidad_disponible:
+            self.add_error(
+                "cantidad_en_mantenimiento",
+                f"El stock total de {implemento.nombre} es {implemento.cantidad_disponible}.",
+            )
         if ingreso and limite and limite < ingreso:
             self.add_error(
                 "fecha_limite_mantenimiento",

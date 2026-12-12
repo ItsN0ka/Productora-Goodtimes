@@ -1,0 +1,133 @@
+{% extends "eventos/base_administrador.html" %}
+{% block titulo %}Movimientos de stock · {{ implemento.nombre }}{% endblock %}
+{% block contenido %}
+<div class="stock-page">
+  <header class="stock-page-header">
+    <div class="stock-page-title">
+      <p class="inventory-eyebrow">Inventario</p>
+      <h1>Movimientos de stock</h1>
+      <p>Cada entrada y salida queda registrada con fecha, motivo y responsable.</p>
+    </div>
+    <a href="{% url 'lista_inventario_implementos' %}" class="btn stock-back-button">
+      <span aria-hidden="true">←</span> Volver al inventario
+    </a>
+  </header>
+
+  <div class="stock-page-grid">
+    <section class="surface stock-page-panel stock-entry-panel" id="registrar-movimiento">
+      <header class="stock-panel-header">
+        <h2>Registrar movimiento</h2>
+        <span>{{ implemento.nombre }}</span>
+      </header>
+      <form method="post" class="stock-entry-form" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="stock-form-field">
+          <label for="{{ form.tipo.id_for_label }}">Tipo de movimiento</label>
+          {{ form.tipo }}
+          {{ form.tipo.errors }}
+        </div>
+        <div class="stock-form-field">
+          <label for="{{ form.cantidad.id_for_label }}">Cantidad</label>
+          {{ form.cantidad }}
+          {{ form.cantidad.errors }}
+        </div>
+        <div class="stock-form-field">
+          <label for="{{ form.motivo.id_for_label }}">Motivo (obligatorio)</label>
+          {{ form.motivo }}
+          {{ form.motivo.errors }}
+        </div>
+        <div class="stock-form-field">
+          <label for="{{ form.evento.id_for_label }}">Evento relacionado (opcional)</label>
+          {{ form.evento }}
+          {{ form.evento.errors }}
+        </div>
+
+        <div class="stock-balance-preview" aria-live="polite">
+          <span>Stock actual <strong>{{ implemento.cantidad_disponible }}</strong></span>
+          <span class="stock-balance-arrow" aria-hidden="true">→</span>
+          <span>Stock resultante <strong id="stock-resultante">{{ implemento.cantidad_disponible }}</strong></span>
+        </div>
+
+        <p class="stock-entry-note">
+          Queda registrado con la fecha, la hora y tu usuario. No se puede bajar de las unidades ya reservadas para eventos.
+        </p>
+        <div class="stock-entry-actions">
+          <a href="{% url 'lista_inventario_implementos' %}" class="btn stock-cancel-button">Cancelar</a>
+          <button type="submit" class="btn btn-primary">Guardar movimiento</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="surface stock-page-panel stock-history-panel">
+      <header class="stock-panel-header stock-history-header">
+        <h2>Historial · {{ implemento.nombre }}</h2>
+        {% if stock_bajo %}
+          <span class="stock-status stock-status-low">Stock bajo · mínimo {{ implemento.stock_minimo }}</span>
+        {% else %}
+          <span class="stock-status">Disponible {{ stock_disponible }}</span>
+        {% endif %}
+      </header>
+
+      {% if movimientos %}
+        <div class="stock-history-scroll">
+          <table class="stock-history-grid">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Cantidad</th>
+                <th>Motivo</th>
+                <th>Usuario</th>
+                <th>Stock resultante</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for movimiento in movimientos %}
+                <tr>
+                  <td><time datetime="{{ movimiento.fecha|date:'c' }}">{{ movimiento.fecha|date:"d-m-Y H:i" }}</time></td>
+                  <td>{{ movimiento.get_tipo_display }}</td>
+                  <td>
+                    <span class="stock-movement-amount {% if movimiento.tipo == 'compra' or movimiento.tipo == 'ajuste_entrada' or movimiento.tipo == 'stock_inicial' %}is-entry{% else %}is-exit{% endif %}">
+                      {{ movimiento.cantidad_firmada }}
+                    </span>
+                  </td>
+                  <td>
+                    <div>{{ movimiento.motivo }}</div>
+                    {% if movimiento.evento %}<small class="stock-linked-event">Evento: {{ movimiento.evento.nombre }}</small>{% endif %}
+                  </td>
+                  <td>{{ movimiento.usuario.get_username|default:"Sistema" }}</td>
+                  <td><strong>{{ movimiento.stock_resultante }}</strong></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="stock-history-empty">Todavía no hay movimientos registrados para este implemento.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+<script>
+(() => {
+  const tipo = document.getElementById("{{ form.tipo.id_for_label }}");
+  const cantidad = document.getElementById("{{ form.cantidad.id_for_label }}");
+  const resultado = document.getElementById("stock-resultante");
+  const stockActual = Number("{{ implemento.cantidad_disponible }}");
+  const entradas = new Set(["compra", "ajuste_entrada"]);
+  function actualizar() {
+    const unidades = Math.max(0, Number(cantidad.value) || 0);
+    const esEntrada = entradas.has(tipo.value);
+    resultado.textContent = esEntrada ? stockActual + unidades : Math.max(0, stockActual - unidades);
+  }
+  tipo.addEventListener("change", actualizar);
+  cantidad.addEventListener("input", actualizar);
+  actualizar();
+})();
+</script>
+{% endblock %}

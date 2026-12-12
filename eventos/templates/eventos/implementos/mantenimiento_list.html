@@ -13,14 +13,15 @@
   </a>
 </header>
 
-<section class="surface data-panel">
+<section class="surface data-panel equipment-table-card">
   {% if implementos %}
     <div class="table-responsive data-scroll">
-      <table class="table data-table">
+      <table class="table data-table equipment-table">
         <thead>
           <tr>
             <th>ID del implemento</th>
             <th>Nombre</th>
+            <th>Unidades en mantenimiento</th>
             <th>Prioridad</th>
             <th>Fecha de ingreso</th>
             <th>Acción</th>
@@ -31,6 +32,7 @@
             <tr>
               <td>{{ implemento.pk }}</td>
               <td>{{ implemento.nombre }}</td>
+              <td>{{ implemento.cantidad_en_mantenimiento }}</td>
               <td>{{ implemento.get_prioridad_mantenimiento_display }}</td>
               <td>{{ implemento.fecha_ingreso|date:"d/m/Y" }}</td>
               <td>

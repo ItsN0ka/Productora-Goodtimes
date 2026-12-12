@@ -16,7 +16,7 @@
     <h2>Datos del evento</h2>
     <dl class="facts">
       <div><dt>Tipo</dt><dd>{{ evento.tipo }}</dd></div>
-      <div><dt>Asistentes</dt><dd>{{ evento.cantidad_asistencia|default:"Sin dato" }}</dd></div>
+      <div><dt>Asistentes</dt><dd>{{ evento.cantidad_asistencia|default:"Sin datos" }}</dd></div>
       <div class="fact-wide"><dt>Descripción</dt><dd>{{ evento.descripcion|default:"Sin descripción"|linebreaksbr }}</dd></div>
     </dl>
   </section>
@@ -25,7 +25,9 @@
     <h2>Mi participación</h2>
     <dl class="facts">
       <div><dt>Tarea</dt><dd>{{ participacion.tarea }}</dd></div>
-      <div><dt>Pago</dt><dd>{% if participacion.pagado %}Pagado{% if participacion.fecha_pago %} el {{ participacion.fecha_pago|date:"d/m/Y" }}{% endif %}{% else %}Pendiente{% endif %} · ${{ participacion.monto_pago }}</dd></div>
+      <div><dt>Fecha de Pago</dt><dd>
+        {% if participacion.pagado %}Pagado{% if participacion.fecha_pago %} el {{ participacion.fecha_pago|date:"d/m/Y" }}
+        {% endif %}{% else %}Pendiente{% endif %} · ${{ participacion.monto_pago }}</dd></div>
       <div class="fact-wide"><dt>Observaciones del administrador</dt><dd>{{ participacion.observaciones|default:"Sin observaciones"|linebreaksbr }}</dd></div>
     </dl>
   </section>

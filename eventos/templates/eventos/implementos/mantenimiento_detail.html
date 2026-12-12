@@ -3,7 +3,7 @@
 {% block titulo %}Detalle de mantenimiento{% endblock %}
 
 {% block contenido %}
-<section class="surface detail-panel">
+<section class="surface detail-panel equipment-detail-card">
   <header class="page-heading">
     <div>
       <h1>Detalle de mantenimiento</h1>
@@ -13,10 +13,11 @@
        class="btn btn-outline-secondary">Volver</a>
   </header>
 
-  <dl class="facts">
+  <dl class="facts equipment-facts">
     <div><dt>ID del implemento</dt><dd>{{ implemento.pk }}</dd></div>
     <div><dt>Nombre</dt><dd>{{ implemento.nombre }}</dd></div>
     <div><dt>Estado</dt><dd>{{ implemento.get_estado_mantenimiento_display }}</dd></div>
+    <div><dt>Unidades en mantenimiento</dt><dd>{{ implemento.cantidad_en_mantenimiento }}</dd></div>
     <div><dt>Zona</dt><dd>{{ implemento.zona_mantenimiento|default:"Sin zona" }}</dd></div>
     <div><dt>Nota</dt><dd>{{ implemento.nota_mantenimiento|default:"Sin nota"|linebreaksbr }}</dd></div>
     <div><dt>Prioridad</dt><dd>{{ implemento.get_prioridad_mantenimiento_display }}</dd></div>
@@ -26,7 +27,7 @@
 
   <hr>
   <h2>Cambiar únicamente el estado</h2>
-  <form method="post">
+  <form method="post" class="equipment-state-form">
     {% csrf_token %}
     {{ form.estado_mantenimiento.label_tag }}
     {{ form.estado_mantenimiento }}

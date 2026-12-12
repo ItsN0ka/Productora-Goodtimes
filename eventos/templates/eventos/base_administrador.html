@@ -5,7 +5,7 @@
 {% block clase_contenedor %}admin-main{% endblock %}
 
 {% block estilos %}
-  <link href="{% static 'css/administracion.css' %}" rel="stylesheet">
+  <link href="{% static 'css/administracion.css' %}?v=5.0" rel="stylesheet">
 {% endblock %}
 
 {% block encabezado %}
@@ -41,7 +41,7 @@
              {% if ruta == 'lista_resumenes_eventos' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▥</span> Informes
           </a>
-          <a href="{% url 'lista_inventario_implementos' %}" class="admin-nav-link{% if ruta == 'lista_inventario_implementos' %} is-active{% endif %}"
+          <a href="{% url 'lista_inventario_implementos' %}" class="admin-nav-link{% if ruta == 'lista_inventario_implementos' or ruta == 'historial_movimientos_implemento' %} is-active{% endif %}"
              {% if ruta == 'lista_inventario_implementos' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▤</span>
             Inventario

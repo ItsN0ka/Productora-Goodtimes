@@ -9,10 +9,11 @@
       <p>Revisa los eventos a los que fuiste asignado, tu tarea y el estado de tu pago.</p>
     </div>
   </header>
+
   <dl class="dashboard-metrics" aria-label="Resumen de mis eventos">
     <div class="surface"><dt>Eventos asignados</dt><dd>{{ total_eventos }}</dd></div>
     <div class="surface"><dt>Pagos pendientes</dt><dd>{{ pagos_pendientes }}</dd></div>
-    <div class="surface"><dt>Total pagado</dt><dd>${{ total_pagado }}</dd></div>
+    <div class="surface"><dt>Total pagado</dt><dd>${{ total_pagado|floatformat:0 }}</dd></div>
   </dl>
 
   <section class="surface data-panel">
@@ -21,7 +22,10 @@
       <div class="table-responsive">
         <table class="table data-table">
           <thead>
-            <tr><th>Evento</th><th>Fecha</th><th>Tarea</th><th>Estado</th><th>Pago</th><th></th></tr>
+            <tr>
+              <th>Evento</th><th>Fecha</th><th>Tarea</th><th>Estado</th>
+              <th>Estado de pago</th><th>Pago</th><th></th>
+            </tr>
           </thead>
           <tbody>
             {% for participacion in proximos %}
@@ -30,7 +34,16 @@
                 <td>{{ participacion.evento.fecha|date:"d/m/Y" }} {{ participacion.evento.hora|time:"H:i" }}</td>
                 <td>{{ participacion.tarea }}</td>
                 <td>{% include "eventos/estado.html" with objeto=participacion.evento only %}</td>
-                <td>{% if participacion.pagado %}<span class="status status-success">Pagado</span>{% else %}<span class="status status-warning">Pendiente</span>{% endif %} ${{ participacion.monto_pago }}</td>
+                <td>
+                  {% if participacion.pagado %}
+                    <span class="status status-success">Pagado</span>
+                  {% elif participacion.evento.estado == "cancelado" %}
+                    <span class="status">No aplica</span>
+                  {% else %}
+                    <span class="status status-warning">Pendiente</span>
+                  {% endif %}
+                </td>
+                <td>${{ participacion.monto_pago|floatformat:0 }}</td>
                 <td><a href="{% url 'detalle_evento_trabajador' participacion.evento.pk %}" class="btn btn-outline-primary btn-sm">Ver detalle</a></td>
               </tr>
             {% endfor %}
@@ -48,7 +61,10 @@
       <div class="table-responsive">
         <table class="table data-table">
           <thead>
-            <tr><th>Evento</th><th>Fecha</th><th>Tarea</th><th>Estado</th><th>Pago</th><th></th></tr>
+            <tr>
+              <th>Evento</th><th>Fecha</th><th>Tarea</th><th>Estado</th>
+              <th>Estado de pago</th><th>Pago</th><th></th>
+            </tr>
           </thead>
           <tbody>
             {% for participacion in historial %}
@@ -57,7 +73,16 @@
                 <td>{{ participacion.evento.fecha|date:"d/m/Y" }} {{ participacion.evento.hora|time:"H:i" }}</td>
                 <td>{{ participacion.tarea }}</td>
                 <td>{% include "eventos/estado.html" with objeto=participacion.evento only %}</td>
-                <td>{% if participacion.pagado %}<span class="status status-success">Pagado</span>{% else %}<span class="status status-warning">Pendiente</span>{% endif %} ${{ participacion.monto_pago }}</td>
+                <td>
+                  {% if participacion.pagado %}
+                    <span class="status status-success">Pagado</span>
+                  {% elif participacion.evento.estado == "cancelado" %}
+                    <span class="status">No aplica</span>
+                  {% else %}
+                    <span class="status status-warning">Pendiente</span>
+                  {% endif %}
+                </td>
+                <td>${{ participacion.monto_pago|floatformat:0 }}</td>
                 <td><a href="{% url 'detalle_evento_trabajador' participacion.evento.pk %}" class="btn btn-outline-primary btn-sm">Ver detalle</a></td>
               </tr>
             {% endfor %}
