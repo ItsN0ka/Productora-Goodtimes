@@ -10,10 +10,22 @@
     </div>
   </header>
 
-  <dl class="dashboard-metrics" aria-label="Resumen de la productora">
-    <div class="surface"><dt>Eventos registrados</dt><dd>{{ eventos|length }}</dd></div>
-    <div class="surface"><dt>Eventos confirmados</dt><dd>{{ eventos_confirmados }}</dd></div>
-    <div class="surface"><dt>Solicitudes pendientes</dt><dd>{{ solicitudes_pendientes }}</dd></div>
+  <dl class="admin-metrics inventory-metrics event-metrics" aria-label="Resumen de la productora">
+    <div class="admin-metric">
+      <dt>Eventos registrados</dt>
+      <dd class="admin-metric-value">{{ eventos|length }}</dd>
+      <dd>Total de eventos en el sistema</dd>
+    </div>
+    <div class="admin-metric">
+      <dt>Eventos confirmados</dt>
+      <dd class="admin-metric-value">{{ eventos_confirmados }}</dd>
+      <dd>Con estado confirmado</dd>
+    </div>
+    <div class="admin-metric">
+      <dt>Solicitudes pendientes</dt>
+      <dd class="admin-metric-value">{{ solicitudes_pendientes }}</dd>
+      <dd>Pendientes de gestión</dd>
+    </div>
   </dl>
 
   <section class="surface data-panel" aria-labelledby="eventos-registrados">
