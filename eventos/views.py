@@ -2,15 +2,17 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
+from django.db import transaction
 from django.db.models import ProtectedError, Count, Q
 from django.db.models import Sum
-from .models import Evento, DetalleEvento, Implemento, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador
+from .models import Evento, DetalleEvento, Implemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador
 from .forms import (
     EventoForm,
     DetalleEventoForm,
     EditarDetalleEventoForm,
     UsoImplemtosForm,
     ImplementoInventarioForm,
+    MovimientoInventarioForm,
     EditarUsoImplementoForm,
     ParticipacionTrabajadorForm,
     EditarParticipacionTrabajadorForm,
@@ -309,11 +311,51 @@ def eliminar_uso_implemento(request, pk, uso_pk):
 
 @administrador_required
 def lista_inventario_implementos(request):
-    implementos = Implemento.objects.order_by("nombre")
+    todos = list(Implemento.objects.order_by("nombre"))
+    for implemento in todos:
+        implemento.stock_mantenimiento = min(
+            implemento.cantidad_en_mantenimiento,
+            implemento.cantidad_disponible,
+        )
+        implemento.stock_fisico_disponible = max(
+            0, implemento.cantidad_disponible - implemento.stock_mantenimiento
+        )
+        if not implemento.activo:
+            implemento.estado_inventario = "Inactivo"
+            implemento.clase_estado_inventario = "text-bg-secondary"
+        elif implemento.stock_fisico_disponible == 0:
+            implemento.estado_inventario = "Sin unidades"
+            implemento.clase_estado_inventario = "text-bg-danger"
+        elif implemento.stock_fisico_disponible <= implemento.stock_minimo:
+            implemento.estado_inventario = "Stock bajo"
+            implemento.clase_estado_inventario = "text-bg-warning"
+        else:
+            implemento.estado_inventario = "OK"
+            implemento.clase_estado_inventario = "text-bg-success"
+
+    busqueda = request.GET.get("q", "").strip()
+    visibles = [
+        item for item in todos
+        if not busqueda or busqueda.casefold() in item.nombre.casefold()
+    ]
+    bajo_stock = [
+        item for item in todos
+        if 0 < item.stock_fisico_disponible <= item.stock_minimo
+    ]
+    sin_unidades = [item for item in todos if item.stock_fisico_disponible == 0]
+
     return render(
         request,
         "eventos/implementos/inventario_list.html",
-        {"implementos": implementos},
+        {
+            "implementos": visibles,
+            "busqueda": busqueda,
+            "total_implementos": len(todos),
+            "stock_total": sum(item.cantidad_disponible for item in todos),
+            "implementos_stock_bajo": len(bajo_stock),
+            "implementos_sin_unidades": len(sin_unidades),
+            "primer_sin_unidades": sin_unidades[0] if sin_unidades else None,
+        },
     )
 
 
@@ -322,7 +364,19 @@ def crear_implemento_inventario(request):
     if request.method == "POST":
         form = ImplementoInventarioForm(request.POST)
         if form.is_valid():
-            form.save()
+            with transaction.atomic():
+                implemento = form.save(commit=False)
+                implemento.cantidad_disponible = form.cleaned_data["cantidad_inicial"]
+                implemento.full_clean()
+                implemento.save()
+                MovimientoInventario.objects.create(
+                    implemento=implemento,
+                    tipo=MovimientoInventario.Tipo.STOCK_INICIAL,
+                    cantidad=implemento.cantidad_disponible,
+                    motivo="Stock inicial registrado al crear el implemento.",
+                    usuario=request.user,
+                    stock_resultante=implemento.cantidad_disponible,
+                )
             messages.success(request, "Implemento registrado correctamente.")
             return redirect("lista_inventario_implementos")
     else:
@@ -343,7 +397,7 @@ def editar_implemento_inventario(request, pk):
         form = ImplementoInventarioForm(request.POST, instance=implemento)
         if form.is_valid():
             form.save()
-            messages.success(request, "Implemento y stock actualizados.")
+            messages.success(request, "Datos del implemento actualizados.")
             return redirect("lista_inventario_implementos")
     else:
         form = ImplementoInventarioForm(instance=implemento)
@@ -357,6 +411,85 @@ def editar_implemento_inventario(request, pk):
             "implemento": implemento,
         },
     )
+
+@administrador_required
+def movimientos_inventario_implemento(request, pk):
+    implemento = get_object_or_404(Implemento, pk=pk)
+
+    if request.method == "POST":
+        with transaction.atomic():
+            implemento = Implemento.objects.select_for_update().get(pk=pk)
+            form = MovimientoInventarioForm(request.POST, implemento=implemento)
+            if form.is_valid():
+                tipo = form.cleaned_data["tipo"]
+                cantidad = form.cleaned_data["cantidad"]
+                entrada = MovimientoInventario.es_entrada(tipo)
+                stock_resultante = (
+                    implemento.cantidad_disponible + cantidad
+                    if entrada
+                    else implemento.cantidad_disponible - cantidad
+                )
+
+                if stock_resultante < 0:
+                    form.add_error("cantidad", "La salida supera el stock actual.")
+                elif not entrada:
+                    reservas_por_fecha = (
+                        UsoImplemento.objects
+                        .filter(implemento=implemento)
+                        .exclude(evento__estado=Evento.Estado.CANCELADO)
+                        .values("evento__fecha")
+                        .annotate(total=Sum("cantidad"))
+                        .values_list("total", flat=True)
+                    )
+                    maximo_reservado = max(reservas_por_fecha, default=0)
+                    minimo_necesario = (
+                        maximo_reservado + implemento.cantidad_en_mantenimiento
+                    )
+                    if stock_resultante < minimo_necesario:
+                        form.add_error(
+                            "cantidad",
+                            "No puedes retirar esas unidades: el stock debe cubrir "
+                            "las reservas de eventos y las unidades en mantenimiento.",
+                        )
+
+                if not form.errors:
+                    implemento.cantidad_disponible = stock_resultante
+                    implemento.full_clean()
+                    implemento.save(update_fields=["cantidad_disponible"])
+
+                    movimiento = form.save(commit=False)
+                    movimiento.implemento = implemento
+                    movimiento.usuario = request.user
+                    movimiento.stock_resultante = stock_resultante
+                    movimiento.save()
+                    messages.success(request, "Movimiento de stock registrado.")
+                    return redirect(
+                        "historial_movimientos_implemento",
+                        pk=implemento.pk,
+                    )
+    else:
+        form = MovimientoInventarioForm(implemento=implemento)
+
+    movimientos = implemento.movimientos.select_related(
+        "usuario", "evento"
+    ).order_by("-fecha", "-pk")
+    stock_disponible = max(
+        0,
+        implemento.cantidad_disponible - implemento.cantidad_en_mantenimiento,
+    )
+
+    return render(
+        request,
+        "eventos/implementos/movimientos_stock.html",
+        {
+            "implemento": implemento,
+            "form": form,
+            "movimientos": movimientos,
+            "stock_disponible": stock_disponible,
+            "stock_bajo": stock_disponible <= implemento.stock_minimo,
+        },
+    )
+
 
 @administrador_required
 def lista_mantenimientos_implementos(request):
@@ -380,6 +513,7 @@ def crear_mantenimiento_implemento(request):
             implemento.zona_mantenimiento = form.cleaned_data["zona_mantenimiento"]
             implemento.nota_mantenimiento = form.cleaned_data["nota_mantenimiento"]
             implemento.prioridad_mantenimiento = form.cleaned_data["prioridad_mantenimiento"]
+            implemento.cantidad_en_mantenimiento = form.cleaned_data["cantidad_en_mantenimiento"]
             implemento.fecha_ingreso = form.cleaned_data["fecha_ingreso"]
             implemento.fecha_limite_mantenimiento = form.cleaned_data[
                 "fecha_limite_mantenimiento"
@@ -389,7 +523,9 @@ def crear_mantenimiento_implemento(request):
             messages.success(request, "El implemento fue agregado a mantenimiento.")
             return redirect("lista_inventario_mantenimiento")
     else:
-        form = AgregarMantenimientoForm()
+        form = AgregarMantenimientoForm(
+            initial={"implemento": request.GET.get("implemento")}
+        )
 
     return render(
         request,
@@ -405,7 +541,10 @@ def detalle_mantenimiento_implemento(request, pk):
     if request.method == "POST":
         form = EstadoMantenimientoForm(request.POST, instance=implemento)
         if form.is_valid():
-            form.save()
+            implemento = form.save(commit=False)
+            if implemento.estado_mantenimiento == Implemento.EstadoMantenimiento.OPERATIVO:
+                implemento.cantidad_en_mantenimiento = 0
+            implemento.save()
             messages.success(request, "El estado de mantenimiento fue actualizado.")
             return redirect("lista_inventario_mantenimiento")
     else:
