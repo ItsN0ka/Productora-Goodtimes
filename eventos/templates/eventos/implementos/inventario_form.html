@@ -12,9 +12,14 @@
   </div>
 </header>
 
-<section class="surface detail-panel">
-  <form method="post">
+<section class="surface detail-panel equipment-form-card">
+  <form method="post" class="equipment-form">
     {% csrf_token %}
+    {% if not implemento %}
+      <p class="inventory-note">El stock inicial se guardará automáticamente en el historial. Para cambiar el stock después, registra un movimiento.</p>
+    {% else %}
+      <p class="inventory-note">El stock se modifica desde “Ver historial”, registrando un movimiento con su motivo y responsable.</p>
+    {% endif %}
     {{ form.as_p }}
 
     <button type="submit" class="btn btn-primary">Guardar</button>

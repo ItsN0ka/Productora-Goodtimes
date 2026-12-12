@@ -1,27 +1,44 @@
-<section class="surface detail-panel">
-  <h2>Implementos utilizados</h2>
-  <ul class="record-list">
+<section class="surface detail-panel equipment-section">
+  <header class="equipment-section-heading">
+    <div>
+      <h2>Implementos utilizados</h2>
+      <p>Equipos asignados a este evento y sus cantidades.</p>
+    </div>
+  </header>
+
+  <ul class="equipment-list">
     {% for uso in implementos_evento %}
-      <li>
-        <strong>{{ uso.implemento.nombre }}</strong>
-        <span class="record-meta">Cantidad {{ uso.cantidad }}</span>
-        {% if uso.observaciones %}<p class="mb-0">{{ uso.observaciones }}</p>{% endif %}
+      <li class="equipment-item">
+        <div class="equipment-item-main">
+          <div class="equipment-item-title">
+            <h3>{{ uso.implemento.nombre }}</h3>
+            <span class="equipment-quantity">Cantidad: {{ uso.cantidad }}</span>
+          </div>
+          {% if uso.observaciones %}
+            <p class="equipment-observations">{{ uso.observaciones }}</p>
+          {% endif %}
+        </div>
         {% if es_administrador %}
-          <div class="button-group record-actions">
+          <div class="equipment-item-actions">
             <a href="{% url 'editar_uso_implemento' evento.pk uso.pk %}" class="btn btn-outline-primary btn-sm">Editar cantidad</a>
             <a href="{% url 'eliminar_uso_implemento' evento.pk uso.pk %}" class="btn btn-outline-danger btn-sm">Quitar del evento</a>
           </div>
         {% endif %}
       </li>
     {% empty %}
-      <li class="empty-state">Todavía no hay implementos asociados.</li>
+      <li class="equipment-empty">Todavía no hay implementos asociados a este evento.</li>
     {% endfor %}
   </ul>
+
   {% if es_administrador %}
-    <form method="post" action="{% url 'agregar_implemento_evento' evento.pk %}" class="inline-form">
-      {% csrf_token %}
-      {{ form_implemento.as_p }}
-      <button type="submit" class="btn btn-primary">Agregar implemento</button>
-    </form>
+    <div class="equipment-add-panel">
+      <h3>Agregar implemento</h3>
+      <p>Selecciona un equipo e indica cuántas unidades se utilizarán.</p>
+      <form method="post" action="{% url 'agregar_implemento_evento' evento.pk %}" class="equipment-form">
+        {% csrf_token %}
+        {{ form_implemento.as_p }}
+        <button type="submit" class="btn btn-primary">Agregar implemento</button>
+      </form>
+    </div>
   {% endif %}
 </section>

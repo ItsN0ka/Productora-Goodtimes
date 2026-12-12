@@ -3,46 +3,89 @@
 {% block titulo %}Inventario de implementos{% endblock %}
 
 {% block contenido %}
-<header class="page-heading page-hero">
+<header class="admin-dashboard-heading inventory-heading">
   <div>
-    <h1>Inventario de implementos</h1>
-    <p>Consulta las unidades disponibles y administra el stock.</p>
+    <p class="inventory-eyebrow">Inventario</p>
+    <h1>Implementos</h1>
+    <p>Stock total, unidades en mantención y disponibles.</p>
   </div>
-
   <a href="{% url 'crear_implemento_inventario' %}" class="btn btn-primary">
-    Agregar implemento
+    + Nuevo implemento
   </a>
 </header>
 
-<section class="surface data-panel">
+<dl class="admin-metrics inventory-metrics" aria-label="Resumen del inventario">
+  <div class="admin-metric">
+    <dt>Implementos registrados</dt>
+    <dd class="admin-metric-value">{{ total_implementos }}</dd>
+    <dd>{{ stock_total }} unidades en total</dd>
+  </div>
+  <div class="admin-metric">
+    <dt>Con stock bajo</dt>
+    <dd class="admin-metric-value inventory-warning">{{ implementos_stock_bajo }}</dd>
+    <dd>Igual o bajo el mínimo</dd>
+  </div>
+  <div class="admin-metric">
+    <dt>Sin unidades disponibles</dt>
+    <dd class="admin-metric-value inventory-danger">{{ implementos_sin_unidades }}</dd>
+    <dd>{% if primer_sin_unidades %}{{ primer_sin_unidades.nombre }}{% else %}Todos tienen unidades disponibles{% endif %}</dd>
+  </div>
+</dl>
+
+<section class="surface data-panel inventory-panel">
+  <div class="inventory-toolbar">
+    <h2>Implementos</h2>
+    <form method="get" action="{% url 'lista_inventario_implementos' %}"
+          role="search" class="inventory-search">
+      <label for="buscar-implemento">Buscar</label>
+      <input id="buscar-implemento" class="form-control" type="search" name="q"
+             value="{{ busqueda }}" placeholder="Nombre del implemento">
+      <button type="submit" class="btn btn-outline-primary">Buscar</button>
+      {% if busqueda %}
+        <a href="{% url 'lista_inventario_implementos' %}"
+           class="btn btn-outline-secondary">Limpiar</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <p class="inventory-note">
+    Disponible descuenta las unidades en mantenimiento. Las reservas de eventos se validan según su fecha.
+  </p>
+
   {% if implementos %}
     <div class="table-responsive data-scroll">
-      <table class="table data-table">
+      <table class="table data-table inventory-table">
         <thead>
           <tr>
             <th>Implemento</th>
-            <th>Descripción</th>
-            <th>Stock</th>
+            <th>Stock total</th>
+            <th>En mantención</th>
+            <th>Disponible</th>
+            <th>Stock mínimo</th>
             <th>Estado</th>
-            <th>Acción</th>
+            <th>Acciones</th>
           </tr>
         </thead>
         <tbody>
           {% for implemento in implementos %}
             <tr>
-              <td>{{ implemento.nombre }}</td>
-              <td>{{ implemento.descripcion|default:"Sin descripción" }}</td>
+              <th scope="row">{{ implemento.nombre }}</th>
               <td>{{ implemento.cantidad_disponible }}</td>
+              <td>{{ implemento.stock_mantenimiento }}</td>
+              <td><strong>{{ implemento.stock_fisico_disponible }}</strong></td>
+              <td>{{ implemento.stock_minimo }}</td>
               <td>
-                {% if implemento.activo %}Activo{% else %}Inactivo{% endif %}
+                <span class="badge rounded-pill {{ implemento.clase_estado_inventario }}">
+                  {{ implemento.estado_inventario }}
+                </span>
               </td>
               <td>
-                <a
-                  href="{% url 'editar_implemento_inventario' implemento.pk %}"
-                  class="btn btn-outline-primary btn-sm"
-                >
-                  Actualizar stock
-                </a>
+                <div class="inventory-actions">
+                  <a href="{% url 'historial_movimientos_implemento' implemento.pk %}#registrar-movimiento"
+                     class="btn btn-outline-success btn-sm">Registrar movimiento</a>
+                  <a href="{% url 'historial_movimientos_implemento' implemento.pk %}"
+                     class="btn btn-outline-primary btn-sm">Ver historial</a>
+                </div>
               </td>
             </tr>
           {% endfor %}
@@ -50,7 +93,13 @@
       </table>
     </div>
   {% else %}
-    <p class="empty-state">Todavía no hay implementos registrados.</p>
+    <p class="empty-state">
+      {% if busqueda %}
+        No hay implementos cuyo nombre coincida con “{{ busqueda }}”.
+      {% else %}
+        Todavía no hay implementos registrados.
+      {% endif %}
+    </p>
   {% endif %}
 </section>
 {% endblock %}
