@@ -11,6 +11,7 @@ from .models import (
     ParticipacionTrabajador,
     FeedbackTrabajador,
     cantidad_disponible_para_evento,
+    cantidad_disponible_para_mantenimiento,
 )
 
 class EventoForm(forms.ModelForm):
@@ -318,12 +319,26 @@ class AgregarMantenimientoForm(forms.Form):
         label="Fecha límite",
         widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
     )
+    costo_mantenimiento = forms.DecimalField(
+        min_value=0,
+        max_digits=12,
+        decimal_places=0,
+        initial=0,
+        label="Costo de mantenimiento (CLP)",
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": 0, "step": 1}),
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        ids_disponibles = [
+            item.pk
+            for item in Implemento.objects.filter(activo=True).only(
+                "pk", "cantidad_disponible", "cantidad_en_mantenimiento"
+            )
+            if item.cantidad_disponible > item.cantidad_en_mantenimiento
+        ]
         self.fields["implemento"].queryset = Implemento.objects.filter(
-            activo=True,
-            estado_mantenimiento=Implemento.EstadoMantenimiento.OPERATIVO,
+            pk__in=ids_disponibles
         ).order_by("nombre")
         fecha_minima = timezone.localdate().isoformat()
         self.fields["fecha_ingreso"].widget.attrs["min"] = fecha_minima
@@ -351,11 +366,14 @@ class AgregarMantenimientoForm(forms.Form):
         limite = cleaned_data.get("fecha_limite_mantenimiento")
         implemento = cleaned_data.get("implemento")
         cantidad = cleaned_data.get("cantidad_en_mantenimiento")
-        if implemento and cantidad and cantidad > implemento.cantidad_disponible:
-            self.add_error(
-                "cantidad_en_mantenimiento",
-                f"El stock total de {implemento.nombre} es {implemento.cantidad_disponible}.",
-            )
+        if implemento and cantidad:
+            unidades_libres = cantidad_disponible_para_mantenimiento(implemento)
+            if cantidad > unidades_libres:
+                self.add_error(
+                    "cantidad_en_mantenimiento",
+                    f"Quedan {unidades_libres} unidad(es) disponibles para enviar "
+                    f"a mantenimiento de {implemento.nombre}.",
+                )
         if ingreso and limite and limite < ingreso:
             self.add_error(
                 "fecha_limite_mantenimiento",
@@ -364,12 +382,9 @@ class AgregarMantenimientoForm(forms.Form):
         return cleaned_data
 
 
-class EstadoMantenimientoForm(forms.ModelForm):
-    class Meta:
-        model = Implemento
-        fields = ("estado_mantenimiento",)
-        widgets = {
-            "estado_mantenimiento": forms.Select(
-                attrs={"class": "form-select"}
-            ),
-        }
+class EstadoMantenimientoForm(forms.Form):
+    estado_mantenimiento = forms.ChoiceField(
+        choices=Implemento.EstadoMantenimiento.choices,
+        label="Estado",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
