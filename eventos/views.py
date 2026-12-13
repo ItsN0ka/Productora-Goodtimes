@@ -16,9 +16,6 @@ from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImp
 from . import cobros, flujo_caja
 from .forms import (
     EventoForm,
-    DetalleEventoForm,
-    EditarDetalleEventoForm,
-    UsoImplemtosForm,
     ImplementoInventarioForm,
     MovimientoInventarioForm,
     EditarUsoImplementoForm,
@@ -202,7 +199,7 @@ def editar_evento(request, pk):
 
     return render(request, "eventos/evento/evento_form.html", {"form": form, "evento": evento})
 
-def mostrar_detalle_evento(request, evento, form_servicio=None, form_implemento=None, form_trabajador=None,):
+def mostrar_detalle_evento(request, evento, form_trabajador=None):
     contexto = {
         "evento": evento,
         "es_administrador": (
@@ -217,14 +214,6 @@ def mostrar_detalle_evento(request, evento, form_servicio=None, form_implemento=
         "participaciones_trabajador": evento.participaciones.select_related(
             "trabajador", "feedback"
         ),
-        "form_servicio": (
-            form_servicio if form_servicio is not None 
-            else DetalleEventoForm()
-        ),
-        "form_implemento": (
-            form_implemento if form_implemento is not None 
-            else UsoImplemtosForm(evento=evento)
-        ),
         "form_trabajador": (
             form_trabajador if form_trabajador is not None
             else ParticipacionTrabajadorForm()
@@ -233,122 +222,39 @@ def mostrar_detalle_evento(request, evento, form_servicio=None, form_implemento=
 
     return render(request,"eventos/evento/evento_detail.html", contexto)
 
+def _detalles_evento_solo_lectura(request, pk):
+    evento = get_object_or_404(Evento, pk=pk)
+    messages.info(
+        request,
+        "Los servicios y los implementos de un evento son de solo consulta. "
+        "Puedes gestionar a los trabajadores desde Participantes.",
+    )
+    return redirect("detalle_eventos", pk=evento.pk)
+
+
 @administrador_required
 def agregar_servicio_evento(request, pk):
-    evento = get_object_or_404(Evento, pk=pk)
-
-    if request.method != "POST":
-        return redirect("detalle_eventos", pk=pk)
-
-    form = DetalleEventoForm(request.POST)
-
-    if form.is_valid():
-        servicio = form.cleaned_data["servicio"]
-
-        if DetalleEvento.objects.filter(evento=evento, servicio=servicio).exists():
-            form.add_error("servicio", "Este servicio ya está agregado al evento.")
-        else:
-            detalle = form.save(commit=False)
-            detalle.evento = evento
-            detalle.save()
-
-            messages.success(request, "Servicio agregado al evento.")
-            return redirect("detalle_eventos", pk=pk)
-    return mostrar_detalle_evento(request, evento, form_servicio=form)
-
+    return _detalles_evento_solo_lectura(request, pk)
 
 @administrador_required
 def eliminar_servicio_evento(request, pk, detalle_pk):
-    evento = get_object_or_404(Evento, pk=pk)
-    detalle = get_object_or_404(DetalleEvento, pk=detalle_pk, evento=evento)
-
-    if request.method == "POST":
-        detalle.delete()
-        messages.success(request, "Servicio quitado del evento.")
-        return redirect("detalle_eventos", pk=evento.pk)
-
-    return render(
-        request,
-        "eventos/servicios/servicio_delete.html",
-        {"evento": evento, "detalle": detalle},
-    )
-
+    return _detalles_evento_solo_lectura(request, pk)
 
 @administrador_required
 def editar_servicio_evento(request, pk, detalle_pk):
-    evento = get_object_or_404(Evento, pk=pk)
-    detalle = get_object_or_404(DetalleEvento, pk=detalle_pk, evento=evento)
-
-    if request.method == "POST":
-        form = EditarDetalleEventoForm(
-            request.POST,
-            instance=detalle,
-            evento=evento,
-        )
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Servicio del evento actualizado correctamente.")
-            return redirect("detalle_eventos", pk=evento.pk)
-    else:
-        form = EditarDetalleEventoForm(instance=detalle, evento=evento)
-
-    return render(
-        request,
-        "eventos/servicios/servicio_form.html",
-        {"evento": evento, "detalle": detalle, "form": form},
-    )
+    return _detalles_evento_solo_lectura(request, pk)
 
 @administrador_required
 def agregar_implemento_evento(request, pk):
-    evento = get_object_or_404(Evento, pk=pk)
-
-    if request.method != "POST":
-        return redirect("detalle_eventos", pk=pk)
-    
-    form = UsoImplemtosForm(request.POST, evento=evento)
-
-    if form.is_valid():
-        implemento = form.cleaned_data["implemento"]
-
-        if UsoImplemento.objects.filter(evento=evento,implemento=implemento,).exists():
-            form.add_error("implemento", "Este implemento ya está agregado al evento.")
-        else:
-            uso = form.save(commit=False)
-            uso.evento = evento
-            uso.save()
-            messages.success(request, "Implemento agregado al evento.")
-            return redirect("detalle_eventos", pk=pk)
-    return mostrar_detalle_evento(request,evento,form_implemento=form)
-
+    return _detalles_evento_solo_lectura(request, pk)
 
 @administrador_required
 def editar_uso_implemento(request, pk, uso_pk):
-    evento = get_object_or_404(Evento, pk=pk)
-    uso = get_object_or_404(UsoImplemento, pk=uso_pk, evento=evento)
-
-    if request.method == "POST":
-        form = EditarUsoImplementoForm(request.POST, instance=uso)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Cantidad del implemento actualizada correctamente.")
-            return redirect("detalle_eventos", pk=evento.pk)
-    else:
-        form = EditarUsoImplementoForm(instance=uso)
-
-    return render(request,"eventos/implementos/uso_implemento_form.html",{"evento": evento, "uso": uso, "form": form})
-
+    return _detalles_evento_solo_lectura(request, pk)
 
 @administrador_required
 def eliminar_uso_implemento(request, pk, uso_pk):
-    evento = get_object_or_404(Evento, pk=pk)
-    uso = get_object_or_404(UsoImplemento, pk=uso_pk, evento=evento)
-
-    if request.method == "POST":
-        uso.delete()
-        messages.success(request, "Implemento quitado del evento; su stock quedó disponible.")
-        return redirect("detalle_eventos", pk=evento.pk)
-
-    return render(request,"eventos/implementos/uso_implemento_delete.html",{"evento": evento, "uso": uso})
+    return _detalles_evento_solo_lectura(request, pk)
 
 @administrador_required
 def lista_inventario_implementos(request):

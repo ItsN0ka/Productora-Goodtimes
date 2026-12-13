@@ -3,6 +3,7 @@
     <div>
       <h2>Implementos utilizados</h2>
       <p>Equipos asignados a este evento y sus cantidades.</p>
+      <p class="event-readonly-note">Los implementos y sus cantidades se muestran en modo de consulta.</p>
     </div>
   </header>
 
@@ -18,27 +19,9 @@
             <p class="equipment-observations">{{ uso.observaciones }}</p>
           {% endif %}
         </div>
-        {% if es_administrador %}
-          <div class="equipment-item-actions">
-            <a href="{% url 'editar_uso_implemento' evento.pk uso.pk %}" class="btn btn-outline-primary btn-sm">Editar cantidad</a>
-            <a href="{% url 'eliminar_uso_implemento' evento.pk uso.pk %}" class="btn btn-outline-danger btn-sm">Quitar del evento</a>
-          </div>
-        {% endif %}
       </li>
     {% empty %}
       <li class="equipment-empty">Todavía no hay implementos asociados a este evento.</li>
     {% endfor %}
   </ul>
-
-  {% if es_administrador %}
-    <div class="equipment-add-panel">
-      <h3>Agregar implemento</h3>
-      <p>Selecciona un equipo e indica cuántas unidades se utilizarán.</p>
-      <form method="post" action="{% url 'agregar_implemento_evento' evento.pk %}" class="equipment-form">
-        {% csrf_token %}
-        {{ form_implemento.as_p }}
-        <button type="submit" class="btn btn-primary">Agregar implemento</button>
-      </form>
-    </div>
-  {% endif %}
 </section>
