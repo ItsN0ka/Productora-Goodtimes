@@ -142,7 +142,83 @@
   .cobros-pagos-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
+  .flujo-ficha { grid-template-columns: minmax(0, 1fr); }
   .cobros-totales, .cobros-form-fila { grid-template-columns: minmax(0, 1fr); }
   .cobros-totales dd { white-space: normal; }
   .cobros-exportar { align-self: flex-start; }
+}
+
+/* Trabajadores y flujo de caja */
+.flujo-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.flujo-estado-pagado { background: var(--sage); color: var(--pine-dark); }
+.flujo-estado-pendiente { background: #fbf1d2; color: #6e5200; }
+.flujo-estado-atrasado { background: var(--clay-light); color: #8a4030; }
+
+.flujo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.flujo-header-columna { flex-direction: column; align-items: flex-start; gap: .25rem; }
+
+.flujo-leyenda { display: flex; flex-wrap: wrap; gap: 1rem; margin: -.25rem 0 1rem; color: var(--muted); font-size: .82rem; }
+.flujo-leyenda > span { display: inline-flex; align-items: center; gap: .4rem; }
+.flujo-muestra { width: .75rem; height: .75rem; border-radius: .2rem; }
+.flujo-muestra-cobrar, .flujo-barra-cobrar { background: #a9c49a; }
+.flujo-muestra-pagar, .flujo-barra-pagar { background: #994d3c; }
+
+.flujo-grafico {
+  display: flex;
+  gap: .75rem;
+  align-items: flex-start;
+  margin: 0;
+  padding: .5rem 0 0;
+  list-style: none;
+}
+.flujo-semana {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+  padding-bottom: .5rem;
+  text-align: center;
+}
+.flujo-semana strong { color: var(--ink); font-size: .85rem; white-space: nowrap; }
+.flujo-barras { display: flex; gap: .4rem; align-items: flex-end; justify-content: center; align-self: stretch; height: 180px; border-bottom: 1px solid #dde1d6; }
+.flujo-monto { font-size: .75rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.flujo-monto-cobrar { color: #3f6b33; }
+.flujo-monto-pagar { color: #994d3c; }
+.flujo-barra { display: block; max-height: 100%; width: clamp(.9rem, 2.4vw, 2.1rem); border-radius: .4rem .4rem 0 0; }
+
+.flujo-acciones { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.flujo-ficha { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1.25rem; margin: 0 0 1rem; }
+.flujo-ficha dt { color: var(--muted); font-size: .8rem; font-weight: 600; }
+.flujo-ficha dd { margin: .15rem 0 0; color: var(--ink); font-weight: 600; }
+.flujo-lista-pendientes { margin: 0; padding: 0; list-style: none; }
+.flujo-lista-pendientes li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; padding: .65rem 0; border-top: 1px solid #dde1d6; font-size: .9rem; }
+.flujo-ganancia-table { min-width: 0; font-size: .88rem; }
+.flujo-ganancia-table thead th,
+.flujo-ganancia-table tbody th,
+.flujo-ganancia-table tbody td { padding: .7rem .5rem; }
+.flujo-ganancia-table tbody th { font-size: .88rem; }
+.flujo-ganancia-table td { text-align: right; }
+.flujo-ganancia-table thead th:not(:first-child) { text-align: right; }
+
+@media (max-width: 1199px) {
+  .flujo-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767.98px) {
+  .flujo-ganancia-table td { text-align: left; }
+  .flujo-sin-accion { display: none; }
+}
+@media (max-width: 991px) {
+  .flujo-metrics { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .flujo-grafico { gap: .35rem; }
+  .flujo-barras { gap: .2rem; height: 140px; }
+  .flujo-monto { font-size: .68rem; }
 }
