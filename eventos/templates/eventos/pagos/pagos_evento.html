@@ -1,0 +1,150 @@
+{% extends "eventos/base_administrador.html" %}
+{% load static dinero %}
+
+{% block titulo %}Pagos · {{ evento.nombre }}{% endblock %}
+
+{% block estilos %}
+  {{ block.super }}
+  <link href="{% static 'css/cobros.css' %}?v=1.0" rel="stylesheet">
+{% endblock %}
+
+{% block contenido %}
+<div class="stock-page">
+  <header class="stock-page-header">
+    <div class="stock-page-title">
+      <p class="inventory-eyebrow">Pagos del evento</p>
+      <h1>{{ evento.nombre }}</h1>
+      <p>
+        <strong>Cliente:</strong> {{ cuenta.nombre_cliente }}
+        · <strong>Fecha:</strong> {{ evento.fecha|date:"d-m-Y" }}{% if evento.hora %} · {{ evento.hora|time:"H:i" }}{% endif %}
+        · <strong>Estado:</strong> {{ evento.get_estado_display }}
+      </p>
+    </div>
+    <a href="{% url 'cuentas_por_cobrar' %}" class="btn stock-back-button">
+      <span aria-hidden="true">←</span> Volver a cuentas por cobrar
+    </a>
+  </header>
+
+  <div class="stock-page-grid cobros-pagos-grid">
+    <section class="surface stock-page-panel" aria-labelledby="titulo-resumen-pago">
+      <header class="stock-panel-header">
+        <h2 id="titulo-resumen-pago">Pago del evento</h2>
+        {% if cuenta.frecuente %}
+          <span class="cobros-chip cobros-chip-frecuente">Frecuente · paga a {{ dias_credito }} días</span>
+        {% else %}
+          <span class="cobros-chip cobros-chip-nuevo">Cliente nuevo · saldo antes del inicio</span>
+        {% endif %}
+      </header>
+
+      <dl class="cobros-totales">
+        <div><dt>Total del evento</dt><dd>{{ cuenta.total|clp }}</dd></div>
+        <div><dt>Pagado</dt><dd class="cobros-ok">{{ cuenta.pagado|clp }}</dd></div>
+        <div><dt>Saldo</dt><dd class="{% if cuenta.saldo %}inventory-danger{% else %}cobros-ok{% endif %}">{{ cuenta.saldo|clp }}</dd></div>
+      </dl>
+
+      {% if cuenta.total %}
+        <progress class="cobros-progreso" value="{{ cuenta.porcentaje_pagado }}" max="100"
+                  aria-label="Pagado {{ cuenta.porcentaje_pagado }} por ciento"></progress>
+        <p class="cobros-meta">{{ cuenta.porcentaje_pagado }}% pagado</p>
+      {% else %}
+        <p class="cobros-aviso cobros-aviso-info">
+          Este evento aún no tiene un total: agrega servicios o acepta una cotización para calcularlo.
+        </p>
+      {% endif %}
+
+      {% if cuenta.saldo %}
+        <p class="cobros-aviso {% if cuenta.dias_atraso %}{% else %}cobros-aviso-warning{% endif %}">
+          <span>Fecha límite del saldo: <strong>{{ cuenta.vencimiento|date:"d-m-Y" }}</strong></span>
+          <strong>
+            {% if cuenta.dias_atraso %}{{ cuenta.dias_atraso }} día{{ cuenta.dias_atraso|pluralize }} de atraso
+            {% elif cuenta.dias_para_vencer == 0 %}Vence hoy
+            {% else %}Faltan {{ cuenta.dias_para_vencer }} día{{ cuenta.dias_para_vencer|pluralize }}{% endif %}
+          </strong>
+        </p>
+      {% elif cuenta.total %}
+        <p class="cobros-aviso cobros-aviso-ok"><strong>Evento pagado completo.</strong></p>
+      {% endif %}
+
+      <h3 class="cobros-subtitulo">Pagos registrados</h3>
+      {% if pagos %}
+        <div class="table-responsive">
+          <table class="table data-table cobros-table cobros-table-pagos">
+            <thead>
+              <tr>
+                <th scope="col">Fecha</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Medio</th>
+                <th scope="col">Monto</th>
+                <th scope="col">Comprobante</th>
+                <th scope="col">Registrado por</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for pago in pagos %}
+                <tr>
+                  <td class="text-nowrap">{{ pago.fecha|date:"d-m-Y" }}</td>
+                  <td>{{ pago.get_tipo_display }}</td>
+                  <td>{{ pago.get_medio_display }}</td>
+                  <td class="text-nowrap"><strong>{{ pago.monto|clp }}</strong></td>
+                  <td>{% if pago.comprobante %}<a href="{{ pago.comprobante.url }}" target="_blank" rel="noopener">Ver archivo</a>{% else %}<span class="cobros-meta">—</span>{% endif %}</td>
+                  <td>{{ pago.registrado_por.get_username|default:"—" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="stock-history-empty">Todavía no hay pagos registrados para este evento.</p>
+      {% endif %}
+    </section>
+
+    <section class="surface stock-page-panel" id="registrar-pago" aria-labelledby="titulo-registrar-pago">
+      <header class="stock-panel-header">
+        <h2 id="titulo-registrar-pago">Registrar pago</h2>
+      </header>
+      {% if cuenta.saldo %}
+        <form method="post" enctype="multipart/form-data" class="stock-entry-form" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+          {% endif %}
+          <div class="stock-form-field">
+            <label for="{{ form.monto.id_for_label }}">Monto</label>
+            {{ form.monto }}
+            {{ form.monto.errors }}
+          </div>
+          <div class="cobros-form-fila">
+            <div class="stock-form-field">
+              <label for="{{ form.fecha.id_for_label }}">Fecha</label>
+              {{ form.fecha }}
+              {{ form.fecha.errors }}
+            </div>
+            <div class="stock-form-field">
+              <label for="{{ form.tipo.id_for_label }}">Tipo</label>
+              {{ form.tipo }}
+              {{ form.tipo.errors }}
+            </div>
+          </div>
+          <div class="stock-form-field">
+            <label for="{{ form.medio.id_for_label }}">Medio de pago</label>
+            {{ form.medio }}
+            {{ form.medio.errors }}
+          </div>
+          <div class="stock-form-field">
+            <label for="{{ form.comprobante.id_for_label }}">Comprobante (opcional)</label>
+            {{ form.comprobante }}
+            {{ form.comprobante.errors }}
+          </div>
+          <p class="stock-entry-note">Queda registrado con tu usuario. El monto no puede superar el saldo pendiente ({{ cuenta.saldo|clp }}).</p>
+          <div class="stock-entry-actions">
+            <a href="{% url 'cuentas_por_cobrar' %}" class="btn stock-cancel-button">Cancelar</a>
+            <button type="submit" class="btn btn-primary">Guardar pago</button>
+          </div>
+        </form>
+      {% else %}
+        <p class="stock-history-empty">No hay saldo pendiente para registrar.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
