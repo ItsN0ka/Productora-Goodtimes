@@ -6,11 +6,14 @@ from django.http import HttpResponse
 from django.urls import reverse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.db import transaction
 from django.db.models import ProtectedError, Count, Q
 from django.db.models import Sum
+from decimal import Decimal
+from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, cantidad_disponible_para_mantenimiento
 from .models import Evento, DetalleEvento, Implemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, PagoEvento
 from . import cobros, flujo_caja
 from .forms import (
@@ -483,6 +486,15 @@ def movimientos_inventario_implemento(request, pk):
     movimientos = implemento.movimientos.select_related(
         "usuario", "evento"
     ).order_by("-fecha", "-pk")
+    historial_mantenimientos = list(
+        implemento.historial_mantenimiento.select_related(
+            "usuario"
+        ).order_by("-fecha_ingreso", "-pk")
+    )
+    for registro in historial_mantenimientos:
+        registro.costo_clp_formateado = (
+            f"{int(registro.costo_clp):,}".replace(",", ".")
+        )
     stock_disponible = max(
         0,
         implemento.cantidad_disponible - implemento.cantidad_en_mantenimiento,
@@ -495,43 +507,186 @@ def movimientos_inventario_implemento(request, pk):
             "implemento": implemento,
             "form": form,
             "movimientos": movimientos,
+            "historial_mantenimientos": historial_mantenimientos,
             "stock_disponible": stock_disponible,
             "stock_bajo": stock_disponible <= implemento.stock_minimo,
         },
     )
 
 
+def _aplicar_datos_mantenimiento(implemento, datos, usuario):
+    with transaction.atomic():
+        implemento = Implemento.objects.select_for_update().get(pk=implemento.pk)
+        unidades_libres = cantidad_disponible_para_mantenimiento(implemento)
+        cantidad = datos["cantidad_en_mantenimiento"]
+        if cantidad > unidades_libres:
+            raise ValidationError(
+                f"Quedan {unidades_libres} unidad(es) disponibles para mantenimiento."
+            )
+
+        implemento.cantidad_en_mantenimiento += cantidad
+        implemento.estado_mantenimiento = Implemento.EstadoMantenimiento.REVISION
+        implemento.zona_mantenimiento = datos["zona_mantenimiento"]
+        implemento.nota_mantenimiento = datos["nota_mantenimiento"]
+        implemento.prioridad_mantenimiento = datos["prioridad_mantenimiento"]
+        implemento.fecha_ingreso = datos["fecha_ingreso"]
+        implemento.fecha_limite_mantenimiento = datos["fecha_limite_mantenimiento"]
+        implemento.costo_mantenimiento = datos["costo_mantenimiento"]
+        implemento.full_clean()
+        implemento.save()
+
+        HistorialMantenimientoImplemento.objects.create(
+            implemento=implemento,
+            cantidad=cantidad,
+            zona=datos["zona_mantenimiento"],
+            nota=datos["nota_mantenimiento"],
+            prioridad=datos["prioridad_mantenimiento"],
+            estado=Implemento.EstadoMantenimiento.REVISION,
+            fecha_ingreso=datos["fecha_ingreso"],
+            fecha_limite=datos["fecha_limite_mantenimiento"],
+            costo_clp=datos["costo_mantenimiento"],
+            usuario=usuario,
+        )
+
+def _actualizar_resumen_mantenimiento(implemento):
+    activos = HistorialMantenimientoImplemento.objects.filter(
+        implemento=implemento,
+        fecha_cierre__isnull=True,
+    ).exclude(
+        estado=Implemento.EstadoMantenimiento.OPERATIVO
+    ).order_by("-fecha_registro", "-pk")
+    ultimo_activo = activos.first()
+
+    if ultimo_activo:
+        implemento.estado_mantenimiento = ultimo_activo.estado
+        implemento.cantidad_en_mantenimiento = sum(
+            activos.values_list("cantidad", flat=True)
+        )
+        implemento.zona_mantenimiento = ultimo_activo.zona
+        implemento.nota_mantenimiento = ultimo_activo.nota
+        implemento.prioridad_mantenimiento = ultimo_activo.prioridad
+        implemento.fecha_ingreso = ultimo_activo.fecha_ingreso
+        implemento.fecha_limite_mantenimiento = ultimo_activo.fecha_limite
+        implemento.costo_mantenimiento = ultimo_activo.costo_clp
+    else:
+        implemento.estado_mantenimiento = Implemento.EstadoMantenimiento.OPERATIVO
+        implemento.cantidad_en_mantenimiento = 0
+
+    implemento.full_clean()
+    implemento.save()
+
+
 @administrador_required
 def lista_mantenimientos_implementos(request):
-    implementos = Implemento.objects.exclude(
-        estado_mantenimiento=Implemento.EstadoMantenimiento.OPERATIVO
-    ).order_by("pk")
+    if request.method == "POST":
+        form = AgregarMantenimientoForm(request.POST)
+        if form.is_valid():
+            try:
+                _aplicar_datos_mantenimiento(
+                    form.cleaned_data["implemento"],
+                    form.cleaned_data,
+                    request.user,
+                )
+            except ValidationError as error:
+                form.add_error("cantidad_en_mantenimiento", error)
+            else:
+                messages.success(request, "El ingreso a mantenimiento fue registrado.")
+                return redirect("lista_inventario_mantenimiento")
+    else:
+        form = AgregarMantenimientoForm(
+            initial={"implemento": request.GET.get("implemento")}
+        )
+
+    todos_mantenimientos = list(
+        HistorialMantenimientoImplemento.objects.filter(
+            fecha_cierre__isnull=True
+        ).exclude(
+            estado=Implemento.EstadoMantenimiento.OPERATIVO
+        ).select_related("implemento", "usuario").order_by("fecha_ingreso", "pk")
+    )
+    estado_filtro = request.GET.get("estado", "")
+    prioridad_filtro = request.GET.get("prioridad", "")
+    estados_validos = {value for value, _ in Implemento.EstadoMantenimiento.choices}
+    prioridades_validas = {value for value, _ in Implemento.PrioridadMantenimiento.choices}
+    if estado_filtro not in estados_validos:
+        estado_filtro = ""
+    if prioridad_filtro not in prioridades_validas:
+        prioridad_filtro = ""
+
+    mantenimientos = [
+        registro for registro in todos_mantenimientos
+        if (not estado_filtro or registro.estado == estado_filtro)
+        and (not prioridad_filtro or registro.prioridad == prioridad_filtro)
+    ]
+    for registro in todos_mantenimientos:
+        registro.costo_formateado = f"{int(registro.costo_clp):,}".replace(",", ".")
+
+    ano_costos = timezone.localdate().year
+    registros_costos = (
+        HistorialMantenimientoImplemento.objects
+        .filter(fecha_ingreso__year=ano_costos)
+        .select_related("implemento")
+    )
+    costos_por_implemento = {}
+    for registro in registros_costos:
+        clave = registro.implemento_id
+        costos_por_implemento.setdefault(
+            clave,
+            {"nombre": registro.implemento.nombre, "costo": Decimal("0")},
+        )
+        costos_por_implemento[clave]["costo"] += registro.costo_clp
+
+    resumen_costos = sorted(
+        costos_por_implemento.values(),
+        key=lambda item: item["costo"],
+        reverse=True,
+    )
+    costo_total = sum(
+        (item["costo"] for item in resumen_costos),
+        Decimal("0"),
+    )
+    costo_mayor = max(
+        (item["costo"] for item in resumen_costos),
+        default=Decimal("0"),
+    )
+    for item in resumen_costos:
+        item["porcentaje"] = int(item["costo"] * 100 / costo_mayor) if costo_mayor else 0
+        item["costo_formateado"] = f"{int(item['costo']):,}".replace(",", ".")
+    costo_total_formateado = f"{int(costo_total):,}".replace(",", ".")
+
     return render(
         request,
         "eventos/implementos/mantenimiento_list.html",
-        {"implementos": implementos},
+        {
+            "implementos": mantenimientos,
+            "todos_mantenimientos": todos_mantenimientos,
+            "resumen_costos": resumen_costos,
+            "form": form,
+            "costo_total_formateado": costo_total_formateado,
+            "ano_costos": ano_costos,
+            "estado_filtro": estado_filtro,
+            "prioridad_filtro": prioridad_filtro,
+            "estados_mantenimiento": Implemento.EstadoMantenimiento.choices,
+            "prioridades_mantenimiento": Implemento.PrioridadMantenimiento.choices,
+        },
     )
-
 
 @administrador_required
 def crear_mantenimiento_implemento(request):
     if request.method == "POST":
         form = AgregarMantenimientoForm(request.POST)
         if form.is_valid():
-            implemento = form.cleaned_data["implemento"]
-            implemento.estado_mantenimiento = Implemento.EstadoMantenimiento.REVISION
-            implemento.zona_mantenimiento = form.cleaned_data["zona_mantenimiento"]
-            implemento.nota_mantenimiento = form.cleaned_data["nota_mantenimiento"]
-            implemento.prioridad_mantenimiento = form.cleaned_data["prioridad_mantenimiento"]
-            implemento.cantidad_en_mantenimiento = form.cleaned_data["cantidad_en_mantenimiento"]
-            implemento.fecha_ingreso = form.cleaned_data["fecha_ingreso"]
-            implemento.fecha_limite_mantenimiento = form.cleaned_data[
-                "fecha_limite_mantenimiento"
-            ]
-            implemento.full_clean()
-            implemento.save()
-            messages.success(request, "El implemento fue agregado a mantenimiento.")
-            return redirect("lista_inventario_mantenimiento")
+            try:
+                _aplicar_datos_mantenimiento(
+                    form.cleaned_data["implemento"],
+                    form.cleaned_data,
+                    request.user,
+                )
+            except ValidationError as error:
+                form.add_error("cantidad_en_mantenimiento", error)
+            else:
+                messages.success(request, "El ingreso a mantenimiento fue registrado.")
+                return redirect("lista_inventario_mantenimiento")
     else:
         form = AgregarMantenimientoForm(
             initial={"implemento": request.GET.get("implemento")}
@@ -546,24 +701,34 @@ def crear_mantenimiento_implemento(request):
 
 @administrador_required
 def detalle_mantenimiento_implemento(request, pk):
-    implemento = get_object_or_404(Implemento, pk=pk)
+    registro = get_object_or_404(
+        HistorialMantenimientoImplemento.objects.select_related("implemento"),
+        pk=pk,
+        fecha_cierre__isnull=True,
+    )
+    implemento = registro.implemento
 
     if request.method == "POST":
-        form = EstadoMantenimientoForm(request.POST, instance=implemento)
+        form = EstadoMantenimientoForm(request.POST)
         if form.is_valid():
-            implemento = form.save(commit=False)
-            if implemento.estado_mantenimiento == Implemento.EstadoMantenimiento.OPERATIVO:
-                implemento.cantidad_en_mantenimiento = 0
-            implemento.save()
-            messages.success(request, "El estado de mantenimiento fue actualizado.")
+            nuevo_estado = form.cleaned_data["estado_mantenimiento"]
+            with transaction.atomic():
+                registro.estado = nuevo_estado
+                if nuevo_estado == Implemento.EstadoMantenimiento.OPERATIVO:
+                    registro.fecha_cierre = timezone.localdate()
+                registro.save(update_fields=["estado", "fecha_cierre"])
+                _actualizar_resumen_mantenimiento(implemento)
+            messages.success(request, "El estado de esta mantención fue actualizado.")
             return redirect("lista_inventario_mantenimiento")
     else:
-        form = EstadoMantenimientoForm(instance=implemento)
+        form = EstadoMantenimientoForm(
+            initial={"estado_mantenimiento": registro.estado}
+        )
 
     return render(
         request,
         "eventos/implementos/mantenimiento_detail.html",
-        {"implemento": implemento, "form": form},
+        {"implemento": implemento, "registro": registro, "form": form},
     )
 
 @administrador_required
@@ -705,10 +870,15 @@ def detalle_evento_trabajador(request, pk):
     )
     #los otros trabajadores del mismo evento, sin contarse a si mismo
     companeros = participacion.evento.participaciones.select_related("trabajador").exclude(pk=participacion.pk)
+    #se muestran solo los implementos asignados al evento, sin precios ni servicios
+    implementos_evento = participacion.evento.implementos_usados.select_related(
+        "implemento"
+    ).order_by("implemento__nombre")
     return render(request, "eventos/trabajadores/detalle_evento_trabajador.html",
                   {"participacion": participacion,
                    "evento": participacion.evento,
                    "companeros": companeros,
+                   "implementos_evento": implementos_evento,
                    })
 
 
