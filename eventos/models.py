@@ -342,6 +342,13 @@ def cantidad_disponible_para_evento(
         - cantidad_reservada,
     )
 
+MEDIOS_PAGO = (
+    ("transferencia", "Transferencia"),
+    ("efectivo", "Efectivo"),
+    ("tarjeta", "Tarjeta"),
+)
+
+
 class ParticipacionTrabajador(models.Model):
     evento = models.ForeignKey(Evento, on_delete=models.CASCADE, related_name="participaciones")
     trabajador = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="participaciones_eventos")
@@ -350,6 +357,17 @@ class ParticipacionTrabajador(models.Model):
     monto_pago = models.PositiveIntegerField(default=0, verbose_name='Monto a pagar')
     pagado = models.BooleanField(default=False, verbose_name='Pagado')
     fecha_pago = models.DateField(null=True, blank=True, verbose_name='Fecha de pago')
+    medio_pago = models.CharField(
+        max_length=15, blank=True, choices=MEDIOS_PAGO,
+        verbose_name='Medio de pago',
+    )
+    comprobante_pago = models.FileField(
+        upload_to="comprobantes_trabajadores/", blank=True, verbose_name='Comprobante'
+    )
+    pago_registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="pagos_trabajadores_registrados", verbose_name='Pago registrado por',
+    )
 
     class Meta:
         constraints = [

@@ -432,3 +432,59 @@ class PagoEventoForm(forms.ModelForm):
         if fecha > timezone.localdate():
             raise forms.ValidationError("La fecha del pago no puede ser futura.")
         return fecha
+
+
+class PagoTrabajadorForm(forms.ModelForm):
+    """Registra el pago a un trabajador por su participación en un evento."""
+
+    MONTO_MAXIMO = 10000000
+
+    class Meta:
+        model = ParticipacionTrabajador
+        fields = ("monto_pago", "fecha_pago", "medio_pago", "comprobante_pago")
+        labels = {
+            "monto_pago": "Monto pagado",
+            "fecha_pago": "Fecha de pago",
+            "medio_pago": "Medio de pago",
+            "comprobante_pago": "Comprobante (opcional)",
+        }
+        widgets = {
+            "monto_pago": forms.NumberInput(attrs={"class": "form-control", "min": 1, "step": 1}),
+            "fecha_pago": forms.DateInput(format="%Y-%m-%d", attrs={"class": "form-control", "type": "date"}),
+            "medio_pago": forms.Select(attrs={"class": "form-select"}),
+            "comprobante_pago": forms.ClearableFileInput(attrs={"class": "form-control"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        hoy = timezone.localdate()
+        self.fields["monto_pago"].required = True
+        self.fields["fecha_pago"].required = True
+        self.fields["medio_pago"].required = True
+        self.fields["medio_pago"].choices = [("", "Selecciona un medio")] + list(
+            self.fields["medio_pago"].choices
+        )[1:]
+        self.fields["fecha_pago"].widget.attrs["max"] = hoy.isoformat()
+        self.fields["monto_pago"].widget.attrs["max"] = self.MONTO_MAXIMO
+        if not self.is_bound:
+            # Los valores vacíos del trabajador se reemplazan por sugerencias
+            if not self.initial.get("fecha_pago"):
+                self.initial["fecha_pago"] = hoy
+            if not self.initial.get("medio_pago"):
+                self.initial["medio_pago"] = "transferencia"
+            if not self.instance.monto_pago:
+                self.initial["monto_pago"] = None
+
+    def clean_monto_pago(self):
+        monto = self.cleaned_data["monto_pago"]
+        if not monto or monto <= 0:
+            raise forms.ValidationError("El monto debe ser mayor a 0.")
+        if monto > self.MONTO_MAXIMO:
+            raise forms.ValidationError("El monto no puede ser mayor a $10.000.000.")
+        return monto
+
+    def clean_fecha_pago(self):
+        fecha = self.cleaned_data["fecha_pago"]
+        if fecha > timezone.localdate():
+            raise forms.ValidationError("La fecha de pago no puede ser futura.")
+        return fecha

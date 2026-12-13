@@ -1,0 +1,185 @@
+{% extends "eventos/base_administrador.html" %}
+{% load static dinero %}
+
+{% block titulo %}Trabajadores y flujo de caja{% endblock %}
+
+{% block estilos %}
+  {{ block.super }}
+  <link href="{% static 'css/cobros.css' %}?v=1.2" rel="stylesheet">
+{% endblock %}
+
+{% block contenido %}
+<header class="admin-dashboard-heading inventory-heading">
+  <div>
+    <p class="inventory-eyebrow">Trabajadores</p>
+    <h1>Pagos y flujo de caja</h1>
+    <p>Lo que falta cobrar frente a lo que hay que pagar.</p>
+  </div>
+</header>
+
+<dl class="admin-metrics cobros-metrics flujo-metrics" aria-label="Resumen de pagos y cobros">
+  <div class="admin-metric">
+    <dt>Por pagar a trabajadores</dt>
+    <dd class="admin-metric-value inventory-warning">{{ total_por_pagar|clp }}</dd>
+    <dd>
+      {{ cantidad_por_pagar }} pago{{ cantidad_por_pagar|pluralize }} pendiente{{ cantidad_por_pagar|pluralize }}
+      {% if atrasados %}· <span class="inventory-danger">{{ atrasados }} atrasado{{ atrasados|pluralize }}</span>{% endif %}
+    </dd>
+  </div>
+  <div class="admin-metric">
+    <dt>Pagado en {{ nombre_mes_actual }}</dt>
+    <dd class="admin-metric-value cobros-ok">{{ pagado_mes|clp }}</dd>
+    <dd>{{ cantidad_pagado_mes }} pago{{ cantidad_pagado_mes|pluralize }}</dd>
+  </div>
+  <div class="admin-metric">
+    <dt>Por cobrar en {{ nombre_mes }}</dt>
+    <dd class="admin-metric-value">{{ por_cobrar_mes|clp }}</dd>
+    <dd>{{ eventos_por_cobrar_mes }} evento{{ eventos_por_cobrar_mes|pluralize }} vence{{ eventos_por_cobrar_mes|pluralize:"n" }} este mes</dd>
+  </div>
+</dl>
+
+<section class="surface data-panel cobros-panel" aria-labelledby="titulo-pagos-trabajadores">
+  <div class="cobros-panel-header">
+    <h2 id="titulo-pagos-trabajadores">Pago a trabajadores</h2>
+    <span>Regla: se paga {{ dias_pago }} días después del evento, aunque el cliente no haya pagado.</span>
+  </div>
+
+  {% if pagos %}
+    <div class="table-responsive data-scroll">
+      <table class="table data-table cobros-table">
+        <thead>
+          <tr>
+            <th scope="col">Trabajador</th>
+            <th scope="col">Evento</th>
+            <th scope="col">Tarea</th>
+            <th scope="col">Monto</th>
+            <th scope="col">Fecha de pago</th>
+            <th scope="col">Estado</th>
+            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pago in pagos %}
+            <tr>
+              <th scope="row">{{ pago.nombre_trabajador }}</th>
+              <td><span class="mobile-cell-label">Evento</span><span class="cell-value"><a href="{% url 'detalle_eventos' pago.evento.pk %}">{{ pago.evento.nombre }}</a></span></td>
+              <td><span class="mobile-cell-label">Tarea</span><span class="cell-value">{{ pago.participacion.tarea }}</span></td>
+              <td class="text-nowrap"><span class="mobile-cell-label">Monto</span><strong class="cell-value">{{ pago.monto|clp }}</strong></td>
+              <td class="text-nowrap"><span class="mobile-cell-label">Fecha de pago</span><time class="cell-value" datetime="{{ pago.fecha_mostrada|date:'Y-m-d' }}">{{ pago.fecha_mostrada|date:"d-m-Y" }}</time></td>
+              <td><span class="mobile-cell-label">Estado</span><span class="cell-value"><span class="cobros-chip flujo-estado-{{ pago.estado }}">{{ pago.estado_display }}</span></span></td>
+              <td>
+                {% if pago.estado == "pagado" %}
+                  {% if pago.participacion.comprobante_pago %}
+                    <a href="{{ pago.participacion.comprobante_pago.url }}" target="_blank" rel="noopener" class="text-nowrap">Ver comprobante</a>
+                  {% else %}
+                    <span class="cobros-meta flujo-sin-accion">—</span>
+                  {% endif %}
+                {% else %}
+                  <div class="flujo-acciones">
+                    <a href="{% url 'registrar_pago_trabajador' pago.participacion.pk %}?mes={{ mes|date:'Y-m' }}" class="btn btn-primary btn-sm text-nowrap">Pagar</a>
+                    {% if pago.monto %}
+                      <form method="post" action="{% url 'marcar_pago_trabajador' pago.participacion.pk %}" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="mes" value="{{ mes|date:'Y-m' }}">
+                        <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">Marcar pagado</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="cobros-meta mt-2 mb-0">Se muestran todos los pagos pendientes y los últimos pagos realizados.</p>
+  {% else %}
+    <p class="empty-state">Todavía no hay trabajadores asignados a eventos.</p>
+  {% endif %}
+</section>
+
+<div class="flujo-grid">
+  <section class="surface data-panel cobros-panel" aria-labelledby="titulo-flujo">
+    <div class="cobros-panel-header">
+      <h2 id="titulo-flujo">Flujo de caja · {{ nombre_mes }} {{ mes.year }}</h2>
+      <nav class="cobros-filtros" aria-label="Cambiar mes">
+        <a class="cobros-filtro" href="?mes={{ mes_anterior|date:'Y-m' }}" aria-label="Mes anterior: {{ nombre_mes_anterior }}"><span aria-hidden="true">←</span>&nbsp;{{ nombre_mes_anterior|capfirst }}</a>
+        <a class="cobros-filtro" href="?mes={{ mes_siguiente|date:'Y-m' }}" aria-label="Mes siguiente: {{ nombre_mes_siguiente }}">{{ nombre_mes_siguiente|capfirst }}&nbsp;<span aria-hidden="true">→</span></a>
+      </nav>
+    </div>
+    <div class="flujo-leyenda">
+      <span><span class="flujo-muestra flujo-muestra-cobrar" aria-hidden="true"></span>Por cobrar</span>
+      <span><span class="flujo-muestra flujo-muestra-pagar" aria-hidden="true"></span>Por pagar</span>
+    </div>
+
+    <ul class="flujo-grafico" aria-label="Por cobrar y por pagar por semana de {{ nombre_mes }}">
+      {% for semana in semanas %}
+        <li class="flujo-semana">
+          <div class="flujo-barras" aria-hidden="true">
+            <span class="flujo-barra flujo-barra-cobrar" style="height: {{ semana.alto_cobrar }}px" title="Por cobrar {{ semana.por_cobrar|clp }}"></span>
+            <span class="flujo-barra flujo-barra-pagar" style="height: {{ semana.alto_pagar }}px" title="Por pagar {{ semana.por_pagar|clp }}"></span>
+          </div>
+          <strong>{{ semana.etiqueta }} {{ nombre_mes|slice:":3" }}</strong>
+          <span class="flujo-monto flujo-monto-cobrar"><span class="visually-hidden">Por cobrar </span>{{ semana.por_cobrar|clp }}</span>
+          <span class="flujo-monto flujo-monto-pagar"><span class="visually-hidden">Por pagar </span>{{ semana.por_pagar|clp }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+
+    {% for semana in semanas %}{% if semana.atrasado %}
+      <p class="cobros-aviso cobros-aviso-warning" role="status">
+        <strong>{{ semana.etiqueta }} {{ nombre_mes|slice:":3" }}:</strong>
+        <span>lo por pagar incluye {{ semana.atrasado|clp }} de pagos a trabajadores ya atrasados.</span>
+      </p>
+    {% endif %}{% endfor %}
+    {% for semana in semanas_con_faltante %}
+      <p class="cobros-aviso" role="status">
+        <strong>{{ semana.etiqueta }} {{ nombre_mes|slice:":3" }}:</strong>
+        <span>se paga más de lo que se espera cobrar (faltan {{ semana.faltante|clp }}).{% if clientes_vencidos %} Conviene cobrar antes el saldo vencido de {{ clientes_vencidos|join:", " }}.{% endif %}</span>
+      </p>
+    {% empty %}
+      <p class="cobros-aviso cobros-aviso-ok" role="status">Ninguna semana del mes paga más de lo que espera cobrar.</p>
+    {% endfor %}
+  </section>
+
+  <section class="surface data-panel cobros-panel" aria-labelledby="titulo-ganancia">
+    <div class="cobros-panel-header flujo-header-columna">
+      <h2 id="titulo-ganancia">Ganancia por evento</h2>
+      <span>Cobrado al cliente − pago a trabajadores</span>
+    </div>
+    {% if ganancias %}
+      <div class="table-responsive data-scroll">
+        <table class="table data-table cobros-table flujo-ganancia-table">
+          <thead>
+            <tr>
+              <th scope="col">Evento</th>
+              <th scope="col">Cobrado</th>
+              <th scope="col">Trab.</th>
+              <th scope="col">Ganancia</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for fila in ganancias %}
+              <tr>
+                <th scope="row">
+                  {{ fila.evento.nombre }}
+                  <span class="d-block cobros-meta">{{ fila.evento.fecha|date:"d-m-Y" }}{% if fila.saldo_cliente %} · cliente debe {{ fila.saldo_cliente|clp }}{% endif %}</span>
+                </th>
+                <td class="text-nowrap"><span class="mobile-cell-label">Cobrado</span><span class="cell-value">{{ fila.cobrado|clp }}</span></td>
+                <td class="text-nowrap"><span class="mobile-cell-label">Trabajadores</span><span class="cell-value">{{ fila.trabajadores|clp }}</span></td>
+                <td class="text-nowrap">
+                  <span class="mobile-cell-label">Ganancia</span>
+                  <strong class="cell-value {% if fila.ganancia < 0 %}inventory-danger{% else %}cobros-ok{% endif %}">{{ fila.ganancia|clp }}</strong>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="cobros-meta mt-2 mb-0">Últimos eventos ya realizados. Si la ganancia sale negativa, normalmente es porque el cliente aún no paga.</p>
+    {% else %}
+      <p class="empty-state">Aún no hay eventos realizados.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

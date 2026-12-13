@@ -1,7 +1,9 @@
 import csv
-from datetime import time, timedelta
+import re
+from datetime import date, time, timedelta
 
 from django.http import HttpResponse
+from django.urls import reverse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -13,8 +15,7 @@ from django.db.models import Sum
 from decimal import Decimal
 from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, cantidad_disponible_para_mantenimiento
 from .models import Evento, DetalleEvento, Implemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, PagoEvento
-from . import cobros
-from .exportar_excel import libro_cuentas_por_cobrar
+from . import cobros, flujo_caja
 from .forms import (
     EventoForm,
     DetalleEventoForm,
@@ -29,9 +30,11 @@ from .forms import (
     EstadoMantenimientoForm,
     AgregarMantenimientoForm,
     PagoEventoForm,
+    PagoTrabajadorForm,
 )
 from registro.models import Perfil
 from .decorators import administrador_required
+from .templatetags.dinero import clp as cobros_formato_clp
 from cotizaciones.models import SolicitudCotizacion
 
 def inicio(request):
@@ -926,6 +929,10 @@ def _exportar_cuentas_csv(cuentas, hoy):
 
 
 def _exportar_cuentas_excel(cuentas, hoy, filtro):
+    # Se importa aquí para que, si falta openpyxl, solo falle la exportación
+    # y no todo el sitio.
+    from .exportar_excel import libro_cuentas_por_cobrar
+
     pagos = (
         PagoEvento.objects.filter(evento__in=[c.evento for c in cuentas])
         .select_related("evento", "registrado_por")
@@ -1031,5 +1038,160 @@ def pagos_evento(request, pk):
             "pagos": evento.pagos.select_related("registrado_por"),
             "form": form,
             "dias_credito": cobros.DIAS_CREDITO_FRECUENTE,
+        },
+    )
+
+
+#Trabajadores y flujo de caja
+MESES = [
+    "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+    "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+]
+
+
+def _mes_consultado(request, hoy):
+    """Lee ?mes=AAAA-MM; si no viene o es inválido usa el mes actual."""
+    try:
+        anio, mes = (int(parte) for parte in request.GET.get("mes", "").split("-"))
+        if not 2000 <= anio <= 2100:
+            raise ValueError("año fuera de rango")
+        return date(anio, mes, 1)
+    except (TypeError, ValueError):
+        return hoy.replace(day=1)
+
+
+@administrador_required
+def trabajadores_flujo_caja(request):
+    hoy = timezone.localdate()
+    mes = _mes_consultado(request, hoy)
+    mes_anterior = (mes - timedelta(days=1)).replace(day=1)
+    mes_siguiente = (mes + timedelta(days=31)).replace(day=1)
+
+    pendientes, pagados = flujo_caja.pagos_trabajadores(hoy)
+    cuentas = cobros.cuentas_por_cobrar(hoy)
+    pagado_mes, cantidad_pagado_mes = flujo_caja.pagado_en_mes(hoy.year, hoy.month)
+
+    cuentas_mes = [
+        c for c in cuentas
+        if c.vencimiento.year == mes.year and c.vencimiento.month == mes.month
+    ]
+    semanas = flujo_caja.flujo_del_mes(mes.year, mes.month, cuentas, pendientes, hoy)
+    semanas_con_faltante = [s for s in semanas if s.faltante > 0]
+    clientes_vencidos = sorted({
+        c.nombre_cliente for c in cuentas
+        if c.estado == cobros.VENCIDO and c.cliente is not None
+    })
+
+    return render(
+        request,
+        "eventos/trabajadores/flujo_caja.html",
+        {
+            "hoy": hoy,
+            "mes": mes,
+            "nombre_mes": MESES[mes.month - 1],
+            "nombre_mes_actual": MESES[hoy.month - 1],
+            "nombre_mes_anterior": MESES[mes_anterior.month - 1],
+            "nombre_mes_siguiente": MESES[mes_siguiente.month - 1],
+            "mes_anterior": mes_anterior,
+            "mes_siguiente": mes_siguiente,
+            "pagos": pendientes + pagados,
+            "total_por_pagar": sum(p.monto for p in pendientes),
+            "cantidad_por_pagar": len(pendientes),
+            "atrasados": sum(1 for p in pendientes if p.estado == flujo_caja.ATRASADO),
+            "pagado_mes": pagado_mes,
+            "cantidad_pagado_mes": cantidad_pagado_mes,
+            "por_cobrar_mes": sum(c.saldo for c in cuentas_mes),
+            "eventos_por_cobrar_mes": len(cuentas_mes),
+            "semanas": semanas,
+            "semanas_con_faltante": semanas_con_faltante,
+            "clientes_vencidos": clientes_vencidos,
+            "ganancias": flujo_caja.ganancia_por_evento(hoy),
+            "dias_pago": flujo_caja.DIAS_PAGO_TRABAJADOR,
+        },
+    )
+
+
+@administrador_required
+def marcar_pago_trabajador(request, participacion_pk):
+    if request.method != "POST":
+        return redirect("trabajadores_flujo_caja")
+    participacion = get_object_or_404(
+        ParticipacionTrabajador.objects.select_related("evento", "trabajador"),
+        pk=participacion_pk,
+    )
+    if participacion.pagado:
+        messages.info(request, "Ese pago ya estaba registrado.")
+    elif not participacion.monto_pago:
+        messages.error(
+            request,
+            "Antes de marcarlo como pagado, indica el monto en la participación del trabajador.",
+        )
+    else:
+        participacion.pagado = True
+        participacion.fecha_pago = timezone.localdate()
+        participacion.pago_registrado_por = request.user
+        participacion.save(update_fields=["pagado", "fecha_pago", "pago_registrado_por"])
+        nombre = participacion.trabajador.get_full_name() or participacion.trabajador.username
+        messages.success(request, f"Pago a {nombre} por {participacion.evento.nombre} registrado.")
+    destino = request.POST.get("mes", "")
+    if re.fullmatch(r"\d{4}-\d{2}", destino):
+        return redirect(f"{reverse('trabajadores_flujo_caja')}?mes={destino}")
+    return redirect("trabajadores_flujo_caja")
+
+
+def _volver_a_flujo(mes):
+    if re.fullmatch(r"\d{4}-\d{2}", mes or ""):
+        return redirect(f"{reverse('trabajadores_flujo_caja')}?mes={mes}")
+    return redirect("trabajadores_flujo_caja")
+
+
+@administrador_required
+def registrar_pago_trabajador(request, participacion_pk):
+    participacion = get_object_or_404(
+        ParticipacionTrabajador.objects.select_related("evento", "trabajador"),
+        pk=participacion_pk,
+    )
+    mes = request.POST.get("mes") or request.GET.get("mes", "")
+    if participacion.pagado:
+        messages.info(request, "Ese pago ya estaba registrado.")
+        return _volver_a_flujo(mes)
+
+    if request.method == "POST":
+        form = PagoTrabajadorForm(request.POST, request.FILES, instance=participacion)
+        if form.is_valid():
+            pago = form.save(commit=False)
+            pago.pagado = True
+            pago.pago_registrado_por = request.user
+            pago.save()
+            nombre = participacion.trabajador.get_full_name() or participacion.trabajador.username
+            messages.success(
+                request,
+                f"Pago de {cobros_formato_clp(pago.monto_pago)} a {nombre} registrado correctamente.",
+            )
+            return _volver_a_flujo(mes)
+    else:
+        form = PagoTrabajadorForm(instance=participacion)
+
+    pago = flujo_caja.PagoTrabajador(participacion, timezone.localdate())
+    otros_pendientes = [
+        flujo_caja.PagoTrabajador(p, timezone.localdate())
+        for p in ParticipacionTrabajador.objects.filter(
+            trabajador=participacion.trabajador, pagado=False,
+        )
+        .exclude(pk=participacion.pk)
+        .exclude(evento__estado=Evento.Estado.CANCELADO)
+        .select_related("evento", "trabajador")
+        .order_by("evento__fecha")
+    ]
+    return render(
+        request,
+        "eventos/trabajadores/pago_trabajador_form.html",
+        {
+            "pago": pago,
+            "participacion": participacion,
+            "form": form,
+            "mes": mes if re.fullmatch(r"\d{4}-\d{2}", mes or "") else "",
+            "otros_pendientes": otros_pendientes,
+            "dias_pago": flujo_caja.DIAS_PAGO_TRABAJADOR,
         },
     )

@@ -29,7 +29,7 @@
              {% if ruta == 'panel_administrador' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▦</span> Resumen
           </a>
-          <a href="{% url 'lista_eventos' %}" class="admin-nav-link{% if ruta != 'panel_administrador' and 'resumen' not in ruta and solicitudes_url not in request.path and 'inventario' not in ruta and 'mantenimiento' not in ruta and ruta != 'cuentas_por_cobrar' and ruta != 'pagos_evento' %} is-active{% endif %}"
+          <a href="{% url 'lista_eventos' %}" class="admin-nav-link{% if ruta != 'panel_administrador' and 'resumen' not in ruta and solicitudes_url not in request.path and 'inventario' not in ruta and 'mantenimiento' not in ruta and ruta != 'cuentas_por_cobrar' and ruta != 'pagos_evento' and ruta != 'trabajadores_flujo_caja' and ruta != 'registrar_pago_trabajador' %} is-active{% endif %}"
              {% if ruta == 'lista_eventos' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▣</span> Eventos
           </a>
@@ -57,6 +57,12 @@
             {% if ruta == 'cuentas_por_cobrar' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">$</span>
             Cuentas por cobrar
+          </a>
+          <a href="{% url 'trabajadores_flujo_caja' %}"
+            class="admin-nav-link{% if ruta == 'trabajadores_flujo_caja' or ruta == 'registrar_pago_trabajador' %} is-active{% endif %}"
+            {% if ruta == 'trabajadores_flujo_caja' %}aria-current="page"{% endif %}>
+            <span class="admin-nav-icon" aria-hidden="true">☰</span>
+            Trabajadores
           </a>
         </nav>
 
