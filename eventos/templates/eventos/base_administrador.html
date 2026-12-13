@@ -29,7 +29,7 @@
              {% if ruta == 'panel_administrador' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▦</span> Resumen
           </a>
-          <a href="{% url 'lista_eventos' %}" class="admin-nav-link{% if ruta != 'panel_administrador' and 'resumen' not in ruta and solicitudes_url not in request.path and 'inventario' not in ruta and 'mantenimiento' not in ruta %} is-active{% endif %}"
+          <a href="{% url 'lista_eventos' %}" class="admin-nav-link{% if ruta != 'panel_administrador' and 'resumen' not in ruta and solicitudes_url not in request.path and 'inventario' not in ruta and 'mantenimiento' not in ruta and ruta != 'cuentas_por_cobrar' and ruta != 'pagos_evento' %} is-active{% endif %}"
              {% if ruta == 'lista_eventos' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">▣</span> Eventos
           </a>
@@ -51,6 +51,12 @@
             {% if ruta == 'lista_inventario_mantenimiento' %}aria-current="page"{% endif %}>
             <span class="admin-nav-icon" aria-hidden="true">⚙</span>
             Mantenimiento
+          </a>
+          <a href="{% url 'cuentas_por_cobrar' %}"
+            class="admin-nav-link{% if ruta == 'cuentas_por_cobrar' or ruta == 'pagos_evento' %} is-active{% endif %}"
+            {% if ruta == 'cuentas_por_cobrar' %}aria-current="page"{% endif %}>
+            <span class="admin-nav-icon" aria-hidden="true">$</span>
+            Cuentas por cobrar
           </a>
         </nav>
 

@@ -1,3 +1,7 @@
+import csv
+from datetime import time, timedelta
+
+from django.http import HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -8,6 +12,9 @@ from django.db.models import ProtectedError, Count, Q
 from django.db.models import Sum
 from decimal import Decimal
 from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, cantidad_disponible_para_mantenimiento
+from .models import Evento, DetalleEvento, Implemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, PagoEvento
+from . import cobros
+from .exportar_excel import libro_cuentas_por_cobrar
 from .forms import (
     EventoForm,
     DetalleEventoForm,
@@ -21,6 +28,7 @@ from .forms import (
     FeedbackTrabajadorForm,
     EstadoMantenimientoForm,
     AgregarMantenimientoForm,
+    PagoEventoForm,
 )
 from registro.models import Perfil
 from .decorators import administrador_required
@@ -864,3 +872,159 @@ def detalle_evento_trabajador(request, pk):
                    "evento": participacion.evento,
                    "companeros": companeros,
                    })
+
+
+#Cuentas por cobrar
+FILTROS_COBROS = {
+    "todos": "Todos",
+    "por_vencer": "Por vencer",
+    "vencidos": "Vencidos",
+    "frecuentes": "Clientes frecuentes",
+}
+
+
+def _filtrar_cuentas(cuentas, filtro):
+    if filtro == "por_vencer":
+        return [c for c in cuentas if c.estado == cobros.POR_VENCER]
+    if filtro == "vencidos":
+        return [c for c in cuentas if c.estado == cobros.VENCIDO]
+    if filtro == "frecuentes":
+        return [c for c in cuentas if c.frecuente]
+    return cuentas
+
+
+def _exportar_cuentas_csv(cuentas, hoy):
+    respuesta = HttpResponse(content_type="text/csv; charset=utf-8")
+    respuesta["Content-Disposition"] = (
+        f'attachment; filename="cuentas_por_cobrar_{hoy:%Y-%m-%d}.csv"'
+    )
+    respuesta.write("﻿")  # BOM para que Excel lea bien los tildes
+    escritor = csv.writer(respuesta, delimiter=";")
+    escritor.writerow([
+        "Cliente", "Tipo", "Evento", "Fecha evento", "Vencimiento",
+        "Total", "Pagado", "Saldo", "Días de atraso", "Estado",
+    ])
+    for cuenta in cuentas:
+        escritor.writerow([
+            cuenta.nombre_cliente,
+            "Frecuente" if cuenta.frecuente else "Nuevo",
+            cuenta.evento.nombre,
+            cuenta.evento.fecha.strftime("%d-%m-%Y"),
+            cuenta.vencimiento.strftime("%d-%m-%Y"),
+            cuenta.total,
+            cuenta.pagado,
+            cuenta.saldo,
+            cuenta.dias_atraso,
+            cuenta.estado_display,
+        ])
+    return respuesta
+
+
+def _exportar_cuentas_excel(cuentas, hoy, filtro):
+    pagos = (
+        PagoEvento.objects.filter(evento__in=[c.evento for c in cuentas])
+        .select_related("evento", "registrado_por")
+        .order_by("fecha", "pk")
+    )
+    contenido = libro_cuentas_por_cobrar(cuentas, list(pagos), hoy, FILTROS_COBROS[filtro])
+    respuesta = HttpResponse(
+        contenido,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    respuesta["Content-Disposition"] = (
+        f'attachment; filename="cuentas_por_cobrar_{filtro}_{hoy:%Y-%m-%d}.xlsx"'
+    )
+    return respuesta
+
+
+@administrador_required
+def cuentas_por_cobrar(request):
+    hoy = timezone.localdate()
+    todas = cobros.cuentas_por_cobrar(hoy)
+
+    filtro = request.GET.get("filtro", "todos")
+    if filtro not in FILTROS_COBROS:
+        filtro = "todos"
+    visibles = _filtrar_cuentas(todas, filtro)
+
+    if request.GET.get("exportar") == "excel":
+        return _exportar_cuentas_excel(visibles, hoy, filtro)
+    if request.GET.get("exportar") == "csv":
+        return _exportar_cuentas_csv(visibles, hoy)
+
+    vencidas = [c for c in todas if c.estado == cobros.VENCIDO]
+    por_vencer = [c for c in todas if c.estado == cobros.POR_VENCER]
+    fin_semana = hoy + timedelta(days=6)
+    eventos_semana = sorted(
+        (c for c in todas if hoy <= c.evento.fecha <= fin_semana),
+        key=lambda c: (c.evento.fecha, c.evento.hora or time.min),
+    )
+    avisos = {}
+    for cuenta in vencidas:
+        aviso = avisos.setdefault(
+            cuenta.nombre_cliente,
+            {"cliente": cuenta.nombre_cliente, "saldo": 0, "eventos": 0, "dias": 0},
+        )
+        aviso["saldo"] += cuenta.saldo
+        aviso["eventos"] += 1
+        aviso["dias"] = max(aviso["dias"], cuenta.dias_atraso)
+    pagos_mes = PagoEvento.objects.filter(
+        fecha__year=hoy.year, fecha__month=hoy.month,
+    ).aggregate(total=Sum("monto"), cantidad=Count("pk"))
+
+    return render(
+        request,
+        "eventos/pagos/cuentas_por_cobrar.html",
+        {
+            "hoy": hoy,
+            "cuentas": visibles,
+            "filtro": filtro,
+            "filtros": FILTROS_COBROS,
+            "total_por_cobrar": sum(c.saldo for c in todas),
+            "eventos_con_saldo": len(todas),
+            "total_vencido": sum(c.saldo for c in vencidas),
+            "clientes_vencidos": len({c.nombre_cliente for c in vencidas}),
+            "total_por_vencer": sum(c.saldo for c in por_vencer),
+            "eventos_por_vencer": len(por_vencer),
+            "cobrado_mes": pagos_mes["total"] or 0,
+            "pagos_mes": pagos_mes["cantidad"],
+            "eventos_semana": eventos_semana,
+            "total_semana": sum(c.saldo for c in eventos_semana),
+            "avisos_vencidos": list(avisos.values()),
+            "dias_por_vencer": cobros.DIAS_POR_VENCER,
+            "dias_credito": cobros.DIAS_CREDITO_FRECUENTE,
+        },
+    )
+
+
+@administrador_required
+def pagos_evento(request, pk):
+    evento = get_object_or_404(Evento, pk=pk)
+    cuenta = cobros.cuenta_de_evento(evento, timezone.localdate())
+
+    if request.method == "POST":
+        form = PagoEventoForm(request.POST, request.FILES, saldo=cuenta.saldo)
+        if cuenta.saldo <= 0:
+            messages.error(request, "Este evento no tiene saldo pendiente.")
+            return redirect("pagos_evento", pk=evento.pk)
+        if form.is_valid():
+            pago = form.save(commit=False)
+            pago.evento = evento
+            pago.registrado_por = request.user
+            pago.save()
+            messages.success(request, "Pago registrado correctamente.")
+            return redirect("pagos_evento", pk=evento.pk)
+    else:
+        form = PagoEventoForm(saldo=cuenta.saldo)
+
+    return render(
+        request,
+        "eventos/pagos/pagos_evento.html",
+        {
+            "evento": evento,
+            "cuenta": cuenta,
+            "pagos": evento.pagos.select_related("registrado_por"),
+            "form": form,
+            "dias_credito": cobros.DIAS_CREDITO_FRECUENTE,
+        },
+    )

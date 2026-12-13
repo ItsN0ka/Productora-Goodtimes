@@ -371,3 +371,39 @@ class FeedbackTrabajador(models.Model):
 
     def __str__(self):
         return f"Feedback de {self.participacion.trabajador}"
+
+
+class PagoEvento(models.Model):
+    """Pago que hace el cliente por un evento (abono o saldo)."""
+
+    class Tipo(models.TextChoices):
+        ABONO = "abono", "Abono"
+        SALDO = "saldo", "Saldo"
+
+    class Medio(models.TextChoices):
+        TRANSFERENCIA = "transferencia", "Transferencia"
+        EFECTIVO = "efectivo", "Efectivo"
+        TARJETA = "tarjeta", "Tarjeta"
+
+    evento = models.ForeignKey(Evento, on_delete=models.PROTECT, related_name="pagos")
+    tipo = models.CharField(max_length=10, choices=Tipo.choices, default=Tipo.ABONO)
+    medio = models.CharField(
+        max_length=15, choices=Medio.choices, default=Medio.TRANSFERENCIA,
+        verbose_name="Medio de pago",
+    )
+    monto = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    fecha = models.DateField(default=timezone.localdate)
+    comprobante = models.FileField(upload_to="comprobantes/", blank=True)
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="pagos_registrados",
+    )
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-fecha", "-pk")
+        verbose_name = "Pago de evento"
+        verbose_name_plural = "Pagos de eventos"
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} ${self.monto} · {self.evento.nombre}"

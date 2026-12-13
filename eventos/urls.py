@@ -27,6 +27,9 @@ urlpatterns = [
     path("inventario/mantenimiento/", views.lista_mantenimientos_implementos, name="lista_inventario_mantenimiento"),
     path("inventario/mantenimiento/agregar/", views.crear_mantenimiento_implemento, name="crear_mantenimiento_implemento"),
     path("inventario/mantenimiento/<int:pk>/", views.detalle_mantenimiento_implemento, name="detalle_mantenimiento_implemento"),
+    #cuentas por cobrar y pagos de clientes
+    path("pagos/cuentas-por-cobrar/", views.cuentas_por_cobrar, name="cuentas_por_cobrar"),
+    path("<int:pk>/pagos/", views.pagos_evento, name="pagos_evento"),
     #trabajador
     path("<int:pk>/agregar-trabajador/",views.agregar_trabajador_evento,name="agregar_trabajador_evento"),
     path("<int:pk>/participaciones/<int:participacion_pk>/editar/", views.editar_participacion_trabajador, name="editar_participacion_trabajador"),
