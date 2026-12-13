@@ -1,0 +1,152 @@
+{% extends "eventos/base_administrador.html" %}
+{% load static dinero %}
+
+{% block titulo %}Cuentas por cobrar{% endblock %}
+
+{% block estilos %}
+  {{ block.super }}
+  <link href="{% static 'css/cobros.css' %}?v=1.0" rel="stylesheet">
+{% endblock %}
+
+{% block contenido %}
+<header class="admin-dashboard-heading inventory-heading">
+  <div>
+    <p class="inventory-eyebrow">Pagos</p>
+    <h1>Cuentas por cobrar</h1>
+    <p>Ordenadas por días de atraso.</p>
+  </div>
+  <a href="?filtro={{ filtro }}&amp;exportar=excel" class="btn btn-soft cobros-exportar">Exportar a Excel</a>
+</header>
+
+<dl class="admin-metrics cobros-metrics" aria-label="Resumen de cuentas por cobrar">
+  <div class="admin-metric">
+    <dt>Total por cobrar</dt>
+    <dd class="admin-metric-value">{{ total_por_cobrar|clp }}</dd>
+    <dd>{{ eventos_con_saldo }} evento{{ eventos_con_saldo|pluralize }}</dd>
+  </div>
+  <div class="admin-metric">
+    <dt>Vencido</dt>
+    <dd class="admin-metric-value inventory-danger">{{ total_vencido|clp }}</dd>
+    <dd>{{ clientes_vencidos }} cliente{{ clientes_vencidos|pluralize }}</dd>
+  </div>
+  <div class="admin-metric">
+    <dt>Vence en los próximos {{ dias_por_vencer }} días</dt>
+    <dd class="admin-metric-value inventory-warning">{{ total_por_vencer|clp }}</dd>
+    <dd>{{ eventos_por_vencer }} evento{{ eventos_por_vencer|pluralize }}</dd>
+  </div>
+  <div class="admin-metric">
+    <dt>Cobrado en {{ hoy|date:"F" }}</dt>
+    <dd class="admin-metric-value cobros-ok">{{ cobrado_mes|clp }}</dd>
+    <dd>{{ pagos_mes }} pago{{ pagos_mes|pluralize }}</dd>
+  </div>
+</dl>
+
+<section class="surface data-panel cobros-panel" aria-labelledby="titulo-semana">
+  <div class="cobros-panel-header">
+    <h2 id="titulo-semana">Eventos de esta semana con saldo pendiente</h2>
+    <span>{{ eventos_semana|length }} evento{{ eventos_semana|length|pluralize }} · {{ total_semana|clp }}</span>
+  </div>
+  {% if eventos_semana %}
+    <ul class="cobros-semana">
+      {% for cuenta in eventos_semana %}
+        <li>
+          <a class="cobros-semana-card" href="{% url 'pagos_evento' cuenta.evento.pk %}">
+            <span class="cobros-semana-top">
+              <strong>{{ cuenta.evento.nombre }}</strong>
+              {% if cuenta.frecuente %}
+                <span class="cobros-chip cobros-chip-frecuente">Frecuente</span>
+              {% else %}
+                <span class="cobros-chip cobros-chip-nuevo">Cliente nuevo</span>
+              {% endif %}
+            </span>
+            <span class="cobros-meta">
+              {{ cuenta.evento.fecha|date:"d-m" }}{% if cuenta.evento.hora %} · {{ cuenta.evento.hora|time:"H:i" }}{% endif %}
+              · {{ cuenta.nombre_cliente }}
+            </span>
+            <span class="cobros-semana-bottom">
+              <span class="cobros-saldo">{{ cuenta.saldo|clp }}</span>
+              <span class="cobros-meta">
+                {% if cuenta.frecuente %}Paga a {{ dias_credito }} días
+                {% elif cuenta.dias_para_vencer == 0 %}Vence hoy
+                {% else %}Faltan {{ cuenta.dias_para_vencer }} día{{ cuenta.dias_para_vencer|pluralize }}{% endif %}
+              </span>
+            </span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty-state">No hay eventos esta semana con saldo pendiente.</p>
+  {% endif %}
+</section>
+
+<section class="surface data-panel cobros-panel" aria-labelledby="titulo-cuentas">
+  <div class="cobros-panel-header">
+    <h2 id="titulo-cuentas">Cuentas por cobrar</h2>
+    <nav class="cobros-filtros" aria-label="Filtrar cuentas">
+      {% for clave, etiqueta in filtros.items %}
+        <a href="?filtro={{ clave }}" class="cobros-filtro"
+           {% if filtro == clave %}aria-current="page"{% endif %}>{{ etiqueta }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+
+  {% if cuentas %}
+    <div class="table-responsive data-scroll">
+      <table class="table data-table cobros-table">
+        <thead>
+          <tr>
+            <th scope="col">Cliente</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Evento</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Saldo</th>
+            <th scope="col">Días de atraso</th>
+            <th scope="col">Estado</th>
+            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cuenta in cuentas %}
+            <tr>
+              <th scope="row">{{ cuenta.nombre_cliente }}</th>
+              <td>
+                {% if cuenta.frecuente %}
+                  <span class="cobros-chip cobros-chip-frecuente">Frecuente</span>
+                {% else %}
+                  <span class="cobros-chip cobros-chip-nuevo">Nuevo</span>
+                {% endif %}
+              </td>
+              <td>{{ cuenta.evento.nombre }}</td>
+              <td class="text-nowrap"><time datetime="{{ cuenta.evento.fecha|date:'Y-m-d' }}">{{ cuenta.evento.fecha|date:"d-m-Y" }}</time></td>
+              <td class="text-nowrap"><strong>{{ cuenta.saldo|clp }}</strong></td>
+              <td>
+                {% if cuenta.dias_atraso %}
+                  <strong class="inventory-danger">{{ cuenta.dias_atraso }}</strong>
+                {% else %}
+                  <span class="cobros-meta">—</span>
+                {% endif %}
+              </td>
+              <td><span class="cobros-chip cobros-estado-{{ cuenta.estado }}">{{ cuenta.estado_display }}</span></td>
+              <td>
+                <a href="{% url 'pagos_evento' cuenta.evento.pk %}" class="btn btn-outline-primary btn-sm">Ver pagos</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty-state">
+      {% if filtro == "todos" %}No hay cuentas por cobrar: todos los eventos están pagados.{% else %}No hay cuentas en este filtro.{% endif %}
+    </p>
+  {% endif %}
+
+  {% for aviso in avisos_vencidos %}
+    <p class="cobros-aviso" role="status">
+      <strong>{{ aviso.cliente }}</strong>
+      <span>tiene una deuda vencida de {{ aviso.saldo|clp }}{% if aviso.eventos > 1 %} en {{ aviso.eventos }} eventos{% endif %}, con hasta {{ aviso.dias }} día{{ aviso.dias|pluralize }} de atraso.</span>
+    </p>
+  {% endfor %}
+</section>
+{% endblock %}
