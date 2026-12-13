@@ -867,10 +867,15 @@ def detalle_evento_trabajador(request, pk):
     )
     #los otros trabajadores del mismo evento, sin contarse a si mismo
     companeros = participacion.evento.participaciones.select_related("trabajador").exclude(pk=participacion.pk)
+    #se muestran solo los implementos asignados al evento, sin precios ni servicios
+    implementos_evento = participacion.evento.implementos_usados.select_related(
+        "implemento"
+    ).order_by("implemento__nombre")
     return render(request, "eventos/trabajadores/detalle_evento_trabajador.html",
                   {"participacion": participacion,
                    "evento": participacion.evento,
                    "companeros": companeros,
+                   "implementos_evento": implementos_evento,
                    })
 
 
