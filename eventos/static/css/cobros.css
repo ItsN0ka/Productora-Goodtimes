@@ -1,0 +1,148 @@
+/* Cuentas por cobrar y pagos de eventos */
+.cobros-exportar { min-height: 2.75rem; align-self: end; }
+.cobros-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 1.25rem; }
+.cobros-metrics .admin-metric-value { font-size: clamp(1.45rem, 2.6vw, 2.1rem); letter-spacing: -.03em; }
+.cobros-ok { color: var(--pine) !important; }
+
+.cobros-panel { padding: clamp(1rem, 2.2vw, 1.6rem); }
+.cobros-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+.cobros-panel-header h2 { margin: 0; color: var(--pine-dark); font-size: 1.15rem; font-weight: 700; }
+.cobros-panel-header > span { color: var(--muted); font-size: .9rem; }
+
+.cobros-semana {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cobros-semana-card {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  height: 100%;
+  padding: .9rem;
+  border: 1px solid #dde1d6;
+  border-radius: .75rem;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+}
+.cobros-semana-card:hover { border-color: var(--pine); color: var(--ink); }
+.cobros-semana-top, .cobros-semana-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+}
+.cobros-semana-top { align-items: flex-start; }
+.cobros-semana-top .cobros-chip { flex: none; }
+.cobros-semana-bottom { align-items: baseline; margin-top: auto; }
+.cobros-semana-bottom .cobros-meta { white-space: nowrap; }
+.cobros-saldo { color: var(--clay); font-size: 1.35rem; font-weight: 700; }
+.cobros-meta { color: var(--muted); font-size: .82rem; }
+
+.cobros-chip {
+  display: inline-block;
+  padding: .25rem .65rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.cobros-chip-frecuente { background: var(--sage); color: var(--pine-dark); }
+.cobros-chip-nuevo { background: #e3ecf4; color: #2c4a66; }
+.cobros-estado-vencido { background: var(--clay-light); color: #8a4030; }
+.cobros-estado-por_vencer { background: #fbf1d2; color: #6e5200; }
+.cobros-estado-pendiente { background: #e8e8e3; color: #4a4a45; }
+
+.cobros-filtros { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cobros-filtro {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 1px solid #dde1d6;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.cobros-filtro:hover { border-color: var(--pine); color: var(--pine-dark); }
+.cobros-filtro[aria-current="page"] { border-color: var(--pine); background: var(--pine); color: #fff; }
+
+.cobros-table { min-width: 56rem; }
+.cobros-table thead th {
+  padding: .85rem .75rem;
+  color: var(--muted);
+  font-size: .74rem;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.cobros-table tbody th,
+.cobros-table tbody td { padding: .95rem .75rem; vertical-align: middle; border-bottom: 1px solid #dce1d5; }
+.cobros-table tbody th { color: var(--pine-dark); }
+.cobros-table-pagos { min-width: 36rem; font-size: .88rem; }
+
+.cobros-aviso {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem .75rem;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 1rem 0 0;
+  padding: .8rem 1rem;
+  border-radius: .75rem;
+  background: var(--clay-light);
+  color: #8a4030;
+  font-size: .9rem;
+}
+.cobros-panel .cobros-aviso { justify-content: flex-start; }
+.cobros-aviso-warning { background: #fbf1d2; color: #6e5200; }
+.cobros-aviso-ok { background: var(--sage); color: var(--pine-dark); }
+.cobros-aviso-info { background: var(--sage-light); color: var(--muted); }
+
+.cobros-totales {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+.cobros-totales dt { color: var(--muted); font-size: .82rem; font-weight: 600; }
+.cobros-totales dd { margin: .2rem 0 0; color: var(--ink); font-size: clamp(1.15rem, 1.8vw, 1.5rem); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cobros-pagos-grid { grid-template-columns: minmax(0, 1.35fr) minmax(19rem, 1fr); }
+.cobros-progreso {
+  width: 100%;
+  height: .75rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sage-light);
+  appearance: none;
+}
+.cobros-progreso::-webkit-progress-bar { background: var(--sage-light); }
+.cobros-progreso::-webkit-progress-value { background: var(--pine); border-radius: 999px; }
+.cobros-progreso::-moz-progress-bar { background: var(--pine); border-radius: 999px; }
+.cobros-subtitulo { margin: 1.5rem 0 .75rem; color: var(--pine-dark); font-size: 1rem; font-weight: 700; }
+.cobros-form-fila { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+
+@media (max-width: 991px) {
+  .cobros-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cobros-pagos-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .cobros-totales, .cobros-form-fila { grid-template-columns: minmax(0, 1fr); }
+  .cobros-totales dd { white-space: normal; }
+  .cobros-exportar { align-self: flex-start; }
+}
