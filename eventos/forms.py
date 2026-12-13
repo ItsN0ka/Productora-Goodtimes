@@ -10,6 +10,7 @@ from .models import (
     UsoImplemento,
     ParticipacionTrabajador,
     FeedbackTrabajador,
+    PagoEvento,
     cantidad_disponible_para_evento,
 )
 
@@ -373,3 +374,37 @@ class EstadoMantenimientoForm(forms.ModelForm):
                 attrs={"class": "form-select"}
             ),
         }
+
+
+class PagoEventoForm(forms.ModelForm):
+    class Meta:
+        model = PagoEvento
+        fields = ("monto", "fecha", "tipo", "medio", "comprobante")
+        widgets = {
+            "monto": forms.NumberInput(attrs={"class": "form-control", "min": 1, "step": 1}),
+            "fecha": forms.DateInput(format="%Y-%m-%d", attrs={"class": "form-control", "type": "date"}),
+            "tipo": forms.Select(attrs={"class": "form-select"}),
+            "medio": forms.Select(attrs={"class": "form-select"}),
+            "comprobante": forms.ClearableFileInput(attrs={"class": "form-control"}),
+        }
+
+    def __init__(self, *args, saldo=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.saldo = saldo
+        if saldo:
+            self.fields["monto"].widget.attrs["max"] = saldo
+            self.initial.setdefault("monto", saldo)
+
+    def clean_monto(self):
+        monto = self.cleaned_data["monto"]
+        if self.saldo is not None and monto > self.saldo:
+            raise forms.ValidationError(
+                f"El monto no puede superar el saldo pendiente (${self.saldo:,}).".replace(",", ".")
+            )
+        return monto
+
+    def clean_fecha(self):
+        fecha = self.cleaned_data["fecha"]
+        if fecha > timezone.localdate():
+            raise forms.ValidationError("La fecha del pago no puede ser futura.")
+        return fecha
