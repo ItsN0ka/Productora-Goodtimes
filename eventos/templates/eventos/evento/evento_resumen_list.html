@@ -28,7 +28,10 @@
                 <th scope="row" role="rowheader"><strong>{{ evento.nombre }}</strong><small>{{ evento.tipo }}</small></th>
                 <td class="date-cell" role="cell"><span class="mobile-cell-label" aria-hidden="true">Fecha</span><div class="cell-value">{{ evento.fecha|date:"d/m/Y" }}</div></td>
                 <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Estado</span><div class="cell-value">{% include "eventos/estado.html" with objeto=evento only %}</div></td>
-                <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Resumen</span><div class="cell-value"><a href="{% url 'resumen_evento' evento.pk %}" class="btn btn-outline-primary btn-sm">Ver resumen</a></div></td>
+                <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Resumen</span><div class="cell-value"><div class="button-group">
+                    <a href="{% url 'resumen_evento' evento.pk %}" class="btn btn-outline-primary btn-sm">Ver resumen</a>
+                    <a href="{% url 'descargar_informe_evento_pdf' evento.pk %}" class="btn btn-primary btn-sm">Descargar PDF</a>
+                  </div></div></td>
               </tr>
             {% endfor %}
           </tbody>

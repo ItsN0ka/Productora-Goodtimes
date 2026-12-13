@@ -2,7 +2,7 @@ import csv
 import re
 from datetime import date, time, timedelta
 
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse
 from django.urls import reverse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
@@ -34,6 +34,7 @@ from .forms import (
 )
 from registro.models import Perfil
 from .decorators import administrador_required
+from .pdf_informes import crear_pdf_informe_evento
 from .templatetags.dinero import clp as cobros_formato_clp
 from cotizaciones.models import SolicitudCotizacion
 
@@ -147,6 +148,35 @@ def resumen_evento(request, pk):
         "precio_total": total,
     }
     return render(request, "eventos/evento/evento_resumen.html", contexto)
+
+
+@administrador_required
+def descargar_informe_evento_pdf(request, pk):
+    evento = get_object_or_404(Evento, pk=pk)
+    servicios = list(evento.servicios.select_related("servicio"))
+    implementos = list(evento.implementos_usados.select_related("implemento"))
+    trabajadores = list(evento.participaciones.select_related("trabajador"))
+    pagos = list(evento.pagos.all())
+    solicitud = SolicitudCotizacion.objects.filter(evento=evento).select_related(
+        "cliente", "servicio", "cotizacion"
+    ).first()
+
+    if solicitud and hasattr(solicitud, "cotizacion"):
+        total = solicitud.cotizacion.precio
+    else:
+        total = sum((detalle.precio_acordado for detalle in servicios), Decimal("0"))
+
+    pdf = crear_pdf_informe_evento(
+        evento=evento,
+        solicitud=solicitud,
+        servicios=servicios,
+        implementos=implementos,
+        trabajadores=trabajadores,
+        pagos=pagos,
+        total=total,
+    )
+    nombre_archivo = f"informe_evento_{evento.pk:05d}.pdf"
+    return FileResponse(pdf, as_attachment=True, filename=nombre_archivo, content_type="application/pdf")
 
 
 @administrador_required

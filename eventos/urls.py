@@ -8,6 +8,7 @@ urlpatterns = [
     path("eventos/", views.lista_eventos, name="lista_eventos"),
     path("crear/",views.crear_evento, name="crear_eventos"),
     path("resumenes/", views.lista_resumenes_eventos, name="lista_resumenes_eventos"),
+    path("resumenes/<int:pk>/pdf/", views.descargar_informe_evento_pdf, name="descargar_informe_evento_pdf"),
     path("<int:pk>/", views.detalle_evento, name="detalle_eventos"),
     path("<int:pk>/resumen/", views.resumen_evento, name="resumen_evento"),
     path("<int:pk>/editar/", views.editar_evento, name="editar_evento"),

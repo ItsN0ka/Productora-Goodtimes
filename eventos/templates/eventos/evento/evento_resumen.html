@@ -8,7 +8,10 @@
       <a class="back-link" href="{% url 'lista_resumenes_eventos' %}"><span aria-hidden="true">←</span> Resumen de eventos</a>
       <h1>{{ evento.nombre }}</h1>
     </div>
-    <div class="button-group">{% include "eventos/estado.html" with objeto=evento only %}</div>
+    <div class="button-group">
+      {% include "eventos/estado.html" with objeto=evento only %}
+      <a href="{% url 'descargar_informe_evento_pdf' evento.pk %}" class="btn btn-primary">Descargar PDF</a>
+    </div>
   </header>
   <section class="surface detail-panel">
       <h2>Datos del evento</h2>
