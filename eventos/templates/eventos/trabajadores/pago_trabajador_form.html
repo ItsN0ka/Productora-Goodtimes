@@ -1,0 +1,106 @@
+{% extends "eventos/base_administrador.html" %}
+{% load static dinero %}
+
+{% block titulo %}Pagar a {{ pago.nombre_trabajador }}{% endblock %}
+
+{% block estilos %}
+  {{ block.super }}
+  <link href="{% static 'css/cobros.css' %}?v=1.2" rel="stylesheet">
+{% endblock %}
+
+{% block contenido %}
+<div class="stock-page">
+  <header class="stock-page-header">
+    <div class="stock-page-title">
+      <p class="inventory-eyebrow">Pago a trabajador</p>
+      <h1>{{ pago.nombre_trabajador }}</h1>
+      <p>
+        <strong>Evento:</strong> {{ pago.evento.nombre }}
+        · <strong>Tarea:</strong> {{ participacion.tarea }}
+      </p>
+    </div>
+    <a href="{% url 'trabajadores_flujo_caja' %}{% if mes %}?mes={{ mes }}{% endif %}" class="btn stock-back-button">
+      <span aria-hidden="true">←</span> Volver a trabajadores
+    </a>
+  </header>
+
+  <div class="stock-page-grid cobros-pagos-grid">
+    <section class="surface stock-page-panel" aria-labelledby="titulo-detalle-pago">
+      <header class="stock-panel-header">
+        <h2 id="titulo-detalle-pago">Detalle del pago</h2>
+        <span class="cobros-chip flujo-estado-{{ pago.estado }}">{{ pago.estado_display }}</span>
+      </header>
+
+      <dl class="flujo-ficha">
+        <div><dt>Monto acordado</dt><dd>{% if pago.monto %}{{ pago.monto|clp }}{% else %}Sin monto definido{% endif %}</dd></div>
+        <div><dt>Fecha del evento</dt><dd>{{ pago.evento.fecha|date:"d-m-Y" }}{% if pago.evento.hora %} · {{ pago.evento.hora|time:"H:i" }}{% endif %}</dd></div>
+        <div><dt>Corresponde pagar el</dt><dd>{{ pago.fecha_programada|date:"d-m-Y" }}</dd></div>
+        <div><dt>Estado del evento</dt><dd>{{ pago.evento.get_estado_display }}</dd></div>
+      </dl>
+
+      {% if pago.estado == "atrasado" %}
+        <p class="cobros-aviso">Este pago está atrasado: correspondía pagarlo {{ dias_pago }} días después del evento.</p>
+      {% else %}
+        <p class="cobros-aviso cobros-aviso-info">Regla: se paga {{ dias_pago }} días después del evento, aunque el cliente no haya pagado.</p>
+      {% endif %}
+
+      <h3 class="cobros-subtitulo">Otros pagos pendientes de {{ pago.nombre_trabajador }}</h3>
+      {% if otros_pendientes %}
+        <ul class="flujo-lista-pendientes">
+          {% for otro in otros_pendientes %}
+            <li>
+              <span><strong>{{ otro.evento.nombre }}</strong> · <span class="cobros-meta">pagar el {{ otro.fecha_programada|date:"d-m-Y" }}</span></span>
+              <span>
+                <strong>{% if otro.monto %}{{ otro.monto|clp }}{% else %}Sin monto{% endif %}</strong>
+                · <a href="{% url 'registrar_pago_trabajador' otro.participacion.pk %}{% if mes %}?mes={{ mes }}{% endif %}">Pagar</a>
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="stock-history-empty">No tiene otros pagos pendientes.</p>
+      {% endif %}
+    </section>
+
+    <section class="surface stock-page-panel" aria-labelledby="titulo-registrar-pago">
+      <header class="stock-panel-header">
+        <h2 id="titulo-registrar-pago">Registrar pago</h2>
+      </header>
+      <form method="post" enctype="multipart/form-data" class="stock-entry-form" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="mes" value="{{ mes }}">
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+        {% endif %}
+        <div class="stock-form-field">
+          <label for="{{ form.monto_pago.id_for_label }}">{{ form.monto_pago.label }}</label>
+          {{ form.monto_pago }}
+          {{ form.monto_pago.errors }}
+        </div>
+        <div class="cobros-form-fila">
+          <div class="stock-form-field">
+            <label for="{{ form.fecha_pago.id_for_label }}">{{ form.fecha_pago.label }}</label>
+            {{ form.fecha_pago }}
+            {{ form.fecha_pago.errors }}
+          </div>
+          <div class="stock-form-field">
+            <label for="{{ form.medio_pago.id_for_label }}">{{ form.medio_pago.label }}</label>
+            {{ form.medio_pago }}
+            {{ form.medio_pago.errors }}
+          </div>
+        </div>
+        <div class="stock-form-field">
+          <label for="{{ form.comprobante_pago.id_for_label }}">{{ form.comprobante_pago.label }}</label>
+          {{ form.comprobante_pago }}
+          {{ form.comprobante_pago.errors }}
+        </div>
+        <p class="stock-entry-note">Queda registrado con tu usuario. Si pagaste un monto distinto al acordado, escríbelo aquí y se actualizará.</p>
+        <div class="stock-entry-actions">
+          <a href="{% url 'trabajadores_flujo_caja' %}{% if mes %}?mes={{ mes }}{% endif %}" class="btn stock-cancel-button">Cancelar</a>
+          <button type="submit" class="btn btn-primary">Guardar pago</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}
