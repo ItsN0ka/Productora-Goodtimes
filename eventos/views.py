@@ -10,11 +10,9 @@ from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.db import transaction
-from django.db.models import ProtectedError, Count, Q
-from django.db.models import Sum
+from django.db.models import ProtectedError, Count, Q, Sum
 from decimal import Decimal
-from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, cantidad_disponible_para_mantenimiento
-from .models import Evento, DetalleEvento, Implemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, PagoEvento
+from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, cantidad_disponible_para_mantenimiento, PagoEvento
 from . import cobros, flujo_caja
 from .forms import (
     EventoForm,
