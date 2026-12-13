@@ -71,6 +71,17 @@ COLUMNAS_PAGOS = [
 ]
 
 
+# Un texto que empieza con estos caracteres Excel lo interpreta como fórmula.
+INICIO_FORMULA = ("=", "+", "-", "@")
+
+
+def _texto_seguro(celda):
+    """Si la celda tiene texto escrito por un usuario (nombre de cliente o
+    evento) que empieza como fórmula, lo deja como texto y no como fórmula."""
+    if isinstance(celda.value, str) and celda.value.startswith(INICIO_FORMULA):
+        celda.data_type = "s"
+
+
 def _relleno(color):
     return PatternFill("solid", start_color=color, end_color=color)
 
@@ -177,6 +188,8 @@ def _hoja_cuentas(hoja, cuentas, hoy, nombre_filtro):
             celda.fill = fondo
             celda.alignment = Alignment(vertical="center")
         hoja.row_dimensions[fila].height = 20
+        for col in (2, 4):  # cliente y evento
+            _texto_seguro(hoja.cell(row=fila, column=col))
 
         hoja.cell(row=fila, column=1).alignment = Alignment(horizontal="center", vertical="center")
         hoja.cell(row=fila, column=2).font = Font(bold=True)
@@ -280,6 +293,8 @@ def _hoja_pagos(hoja, cuentas, pagos, hoy):
             celda.border = BORDE_CELDA
             celda.fill = fondo
             celda.alignment = Alignment(vertical="center")
+        for col in (2, 3, 7):  # evento, cliente y quien registró
+            _texto_seguro(hoja.cell(row=fila, column=col))
         hoja.cell(row=fila, column=1).number_format = FORMATO_FECHA
         hoja.cell(row=fila, column=1).alignment = Alignment(horizontal="center", vertical="center")
         for col in (4, 5):
