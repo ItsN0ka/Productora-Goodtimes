@@ -1,53 +1,127 @@
 {% extends "eventos/base_administrador.html" %}
-
 {% block titulo %}Mantenimiento de implementos{% endblock %}
-
+{% block clase_contenedor %}admin-main maintenance-main{% endblock %}
 {% block contenido %}
-<header class="page-heading page-hero">
+<header class="inventory-heading maintenance-heading">
   <div>
-    <h1>Mantenimiento de implementos</h1>
-    <p>Consulta los implementos que están en mantenimiento.</p>
+    <p class="inventory-eyebrow">Mantenciones</p>
+    <h1>Implementos en mantención</h1>
+    <p>Las unidades en mantención siguen en el stock, pero no se pueden asignar a eventos.</p>
   </div>
-  <a href="{% url 'crear_mantenimiento_implemento' %}" class="btn btn-primary">
-    Agregar a mantenimiento
-  </a>
+  <a href="#nueva-mantencion" class="btn btn-primary">+ Nueva mantención</a>
 </header>
 
-<section class="surface data-panel equipment-table-card">
+<section class="surface maintenance-table-panel" aria-labelledby="maintenance-title">
+  <div class="maintenance-toolbar">
+    <h2 id="maintenance-title">Mantenciones</h2>
+    <form method="get" class="maintenance-filters">
+      <label class="visually-hidden" for="filtro-estado">Filtrar por estado</label>
+      <select class="form-select" id="filtro-estado" name="estado">
+        <option value="">Todos los estados</option>
+        {% for value, label in estados_mantenimiento %}
+          {% if value != "operativo" %}
+            <option value="{{ value }}" {% if estado_filtro == value %}selected{% endif %}>{{ label }}</option>
+          {% endif %}
+        {% endfor %}
+      </select>
+      <label class="visually-hidden" for="filtro-prioridad">Filtrar por prioridad</label>
+      <select class="form-select" id="filtro-prioridad" name="prioridad">
+        <option value="">Todas las prioridades</option>
+        {% for value, label in prioridades_mantenimiento %}
+          <option value="{{ value }}" {% if prioridad_filtro == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-outline-secondary">Filtrar</button>
+    </form>
+  </div>
+
   {% if implementos %}
-    <div class="table-responsive data-scroll">
-      <table class="table data-table equipment-table">
+    <div class="table-responsive maintenance-table-scroll">
+      <table class="table maintenance-table">
         <thead>
           <tr>
-            <th>ID del implemento</th>
-            <th>Nombre</th>
-            <th>Unidades en mantenimiento</th>
+            <th>Implemento</th>
+            <th>Cant.</th>
+            <th>Zona</th>
             <th>Prioridad</th>
-            <th>Fecha de ingreso</th>
+            <th>Ingreso</th>
+            <th>Retorno estimado</th>
+            <th>Estado</th>
+            <th>Costo CLP</th>
             <th>Acción</th>
           </tr>
         </thead>
         <tbody>
           {% for implemento in implementos %}
             <tr>
-              <td>{{ implemento.pk }}</td>
-              <td>{{ implemento.nombre }}</td>
-              <td>{{ implemento.cantidad_en_mantenimiento }}</td>
-              <td>{{ implemento.get_prioridad_mantenimiento_display }}</td>
-              <td>{{ implemento.fecha_ingreso|date:"d/m/Y" }}</td>
-              <td>
-                <a href="{% url 'detalle_mantenimiento_implemento' implemento.pk %}"
-                   class="btn btn-outline-primary btn-sm">
-                  Ver detalle
-                </a>
-              </td>
+              <th scope="row">
+                <strong>{{ implemento.implemento.nombre }}</strong>
+                <small>ID {{ implemento.implemento.pk }} · Caso #{{ implemento.pk }}</small>
+              </th>
+              <td>{{ implemento.cantidad }}</td>
+              <td>{{ implemento.zona|default:"Sin zona" }}</td>
+              <td><span class="maintenance-priority priority-{{ implemento.prioridad }}">{{ implemento.get_prioridad_display }}</span></td>
+              <td>{{ implemento.fecha_ingreso|date:"d-m-Y" }}</td>
+              <td>{{ implemento.fecha_limite|date:"d-m-Y"|default:"—" }}</td>
+              <td><span class="maintenance-state state-{{ implemento.estado }}">{{ implemento.get_estado_display }}</span></td>
+              <td class="maintenance-cost"><strong>&#36;{{ implemento.costo_formateado }}</strong></td>
+              <td><a href="{% url 'detalle_mantenimiento_implemento' implemento.pk %}" class="btn btn-outline-primary btn-sm">Ver detalle</a></td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
   {% else %}
-    <p class="empty-state">No hay implementos en mantenimiento.</p>
+    <p class="maintenance-empty">
+      {% if estado_filtro or prioridad_filtro %}
+        No hay implementos que coincidan con esos filtros.
+      {% else %}
+        No hay implementos en mantenimiento.
+      {% endif %}
+    </p>
   {% endif %}
 </section>
+
+<div class="maintenance-bottom-grid">
+  <section class="surface maintenance-create-panel" id="nueva-mantencion">
+    <h2>Nueva mantención</h2>
+    <p class="maintenance-panel-intro">Cada ingreso crea un caso independiente. Puedes volver a elegir el mismo implemento mientras tenga unidades libres.</p>
+    <form method="post" class="maintenance-create-form" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-danger maintenance-form-wide">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="maintenance-form-field"><label for="{{ form.implemento.id_for_label }}">{{ form.implemento.label }}</label>{{ form.implemento }}{{ form.implemento.errors }}</div>
+      <div class="maintenance-form-field"><label for="{{ form.cantidad_en_mantenimiento.id_for_label }}">{{ form.cantidad_en_mantenimiento.label }}</label>{{ form.cantidad_en_mantenimiento }}{{ form.cantidad_en_mantenimiento.errors }}</div>
+      <div class="maintenance-form-field"><label for="{{ form.zona_mantenimiento.id_for_label }}">{{ form.zona_mantenimiento.label }}</label>{{ form.zona_mantenimiento }}{{ form.zona_mantenimiento.errors }}</div>
+      <div class="maintenance-form-field"><label for="{{ form.prioridad_mantenimiento.id_for_label }}">{{ form.prioridad_mantenimiento.label }}</label>{{ form.prioridad_mantenimiento }}{{ form.prioridad_mantenimiento.errors }}</div>
+      <div class="maintenance-form-field"><label for="{{ form.fecha_ingreso.id_for_label }}">{{ form.fecha_ingreso.label }}</label>{{ form.fecha_ingreso }}{{ form.fecha_ingreso.errors }}</div>
+      <div class="maintenance-form-field"><label for="{{ form.fecha_limite_mantenimiento.id_for_label }}">{{ form.fecha_limite_mantenimiento.label }}</label>{{ form.fecha_limite_mantenimiento }}{{ form.fecha_limite_mantenimiento.errors }}</div>
+      <div class="maintenance-form-field maintenance-form-wide"><label for="{{ form.costo_mantenimiento.id_for_label }}">{{ form.costo_mantenimiento.label }}</label>{{ form.costo_mantenimiento }}{{ form.costo_mantenimiento.errors }}</div>
+      <div class="maintenance-form-field maintenance-form-wide"><label for="{{ form.nota_mantenimiento.id_for_label }}">{{ form.nota_mantenimiento.label }}</label>{{ form.nota_mantenimiento }}{{ form.nota_mantenimiento.errors }}</div>
+      <div class="maintenance-form-actions maintenance-form-wide">
+        <a href="{% url 'lista_inventario_mantenimiento' %}" class="btn maintenance-cancel-button">Cancelar</a>
+        <button type="submit" class="btn btn-primary">Registrar mantención</button>
+      </div>
+    </form>
+  </section>
+
+  <aside class="surface maintenance-cost-panel">
+    <h2>Gasto en mantenimiento por implemento</h2>
+    <p class="maintenance-cost-caption">Suma las mantenciones activas y cerradas del año.</p>
+    <p class="maintenance-cost-total">Año {{ ano_costos }} · total <strong>&#36;{{ costo_total_formateado }} CLP</strong></p>
+    {% if resumen_costos %}
+      <ul class="maintenance-cost-list">
+        {% for item in resumen_costos %}
+          <li>
+            <div class="maintenance-cost-row"><span>{{ item.nombre }}</span><strong>&#36;{{ item.costo_formateado }}</strong></div>
+            <div class="maintenance-cost-track" role="img" aria-label="Costo relativo de {{ item.nombre }}">
+              <span style="width: {{ item.porcentaje }}%"></span>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="maintenance-cost-empty">El resumen aparecerá al registrar una mantención durante este año.</p>
+    {% endif %}
+  </aside>
+</div>
 {% endblock %}

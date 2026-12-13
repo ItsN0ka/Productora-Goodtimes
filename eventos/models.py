@@ -138,6 +138,13 @@ class Implemento(models.Model):
     fecha_limite_mantenimiento = models.DateField(
         null=True, blank=True, verbose_name="Fecha límite"
     )
+    costo_mantenimiento = models.DecimalField(
+        max_digits=12,
+        decimal_places=0,
+        default=0,
+        validators=[MinValueValidator(0)],
+        verbose_name="Costo de mantenimiento (CLP)",
+    )
 
     def clean(self):
         super().clean()
@@ -150,6 +157,52 @@ class Implemento(models.Model):
 
     def __str__(self):
         return self.nombre
+
+class HistorialMantenimientoImplemento(models.Model):
+    implemento = models.ForeignKey(
+        Implemento,
+        on_delete=models.PROTECT,
+        related_name="historial_mantenimiento",
+    )
+    cantidad = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    zona = models.CharField(max_length=120, blank=True)
+    nota = models.TextField(blank=True)
+    prioridad = models.CharField(
+        max_length=10,
+        choices=Implemento.PrioridadMantenimiento.choices,
+        default=Implemento.PrioridadMantenimiento.BAJO,
+    )
+    estado = models.CharField(
+        max_length=20,
+        choices=Implemento.EstadoMantenimiento.choices,
+        default=Implemento.EstadoMantenimiento.REVISION,
+    )
+    fecha_ingreso = models.DateField()
+    fecha_limite = models.DateField(null=True, blank=True)
+    fecha_cierre = models.DateField(null=True, blank=True)
+    costo_clp = models.DecimalField(
+        max_digits=12,
+        decimal_places=0,
+        default=0,
+        validators=[MinValueValidator(0)],
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="historial_mantenimientos_implementos",
+    )
+    fecha_registro = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-fecha_ingreso", "-pk")
+        verbose_name = "historial de mantenimiento"
+        verbose_name_plural = "historiales de mantenimiento"
+
+    def __str__(self):
+        return f"{self.implemento.nombre} · {self.fecha_ingreso}"
+
 class MovimientoInventario(models.Model):
     class Tipo(models.TextChoices):
         STOCK_INICIAL = "stock_inicial", "Stock inicial"
@@ -245,6 +298,24 @@ class UsoImplemento(models.Model):
             return None
         return self.cantidad * self.precio_unitario_acordado
 
+
+
+def cantidad_disponible_para_mantenimiento(implemento):
+    reservas_por_fecha = (
+        UsoImplemento.objects
+        .filter(implemento=implemento)
+        .exclude(evento__estado=Evento.Estado.CANCELADO)
+        .values("evento__fecha")
+        .annotate(total=Sum("cantidad"))
+        .values_list("total", flat=True)
+    )
+    maximo_reservado = max(reservas_por_fecha, default=0)
+    return max(
+        0,
+        implemento.cantidad_disponible
+        - implemento.cantidad_en_mantenimiento
+        - maximo_reservado,
+    )
 
 def cantidad_disponible_para_evento(
     implemento,

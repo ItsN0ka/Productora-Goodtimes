@@ -62,6 +62,7 @@
       </form>
     </section>
 
+    <div class="stock-history-column">
     <section class="surface stock-page-panel stock-history-panel">
       <header class="stock-panel-header stock-history-header">
         <h2>Historial · {{ implemento.nombre }}</h2>
@@ -110,7 +111,61 @@
         <p class="stock-history-empty">Todavía no hay movimientos registrados para este implemento.</p>
       {% endif %}
     </section>
+  <section class="surface stock-page-panel stock-maintenance-history">
+    <header class="stock-panel-header">
+      <div>
+        <h2>Historial de mantenimiento</h2>
+        <p>Ingresos, estado y detalles de las mantenciones de este implemento.</p>
+      </div>
+      <span class="stock-status">{{ historial_mantenimientos|length }} registro(s)</span>
+    </header>
+
+    {% if historial_mantenimientos %}
+      <div class="stock-history-scroll">
+        <table class="stock-history-grid maintenance-history-grid">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Estado</th>
+              <th>Cantidad</th>
+              <th>Detalle</th>
+              <th>Usuario</th>
+              <th>Costo CLP</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for registro in historial_mantenimientos %}
+              <tr>
+                <td>
+                  <strong>{{ registro.fecha_ingreso|date:"d-m-Y" }}</strong>
+                  <small class="stock-linked-event">Ingreso</small>
+                  {% if registro.fecha_cierre %}
+                    <small class="stock-linked-event">Término: {{ registro.fecha_cierre|date:"d-m-Y" }}</small>
+                  {% endif %}
+                </td>
+                <td><span class="maintenance-state state-{{ registro.estado }}">{{ registro.get_estado_display }}</span></td>
+                <td><span class="stock-movement-amount is-entry">{{ registro.cantidad }}</span></td>
+                <td>
+                  <div><strong>Zona:</strong> {{ registro.zona|default:"Sin zona" }}</div>
+                  <div><strong>Prioridad:</strong> {{ registro.get_prioridad_display }}</div>
+                  <div><strong>Fecha límite:</strong> {{ registro.fecha_limite|date:"d-m-Y"|default:"Sin fecha" }}</div>
+                  {% if registro.nota %}<div class="maintenance-history-note"><strong>Nota:</strong> {{ registro.nota|linebreaksbr }}</div>{% endif %}
+                </td>
+                <td>{{ registro.usuario.get_username|default:"Sistema" }}</td>
+                <td><strong>&#36;{{ registro.costo_clp_formateado }}</strong></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="stock-history-empty">Todavía no hay ingresos a mantenimiento registrados para este implemento.</p>
+    {% endif %}
+  </section>
+    </div>
   </div>
+
+
 </div>
 
 <script>
