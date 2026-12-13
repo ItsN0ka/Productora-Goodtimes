@@ -3,43 +3,99 @@
 {% block titulo %}{{ evento.nombre }}{% endblock %}
 
 {% block contenido %}
-  <header class="page-heading page-hero">
-    <div>
-      <a class="back-link" href="{% url 'mis_eventos_trabajador' %}"><span aria-hidden="true">←</span> Mis eventos</a>
+<div class="worker-detail">
+  <header class="page-heading page-hero worker-detail-hero">
+    <div class="worker-detail-heading">
+      <a class="back-link" href="{% url 'mis_eventos_trabajador' %}"><span aria-hidden="true">←</span> Volver a mis eventos</a>
+      <span class="worker-eyebrow">Detalle de tu asignación</span>
       <h1>{{ evento.nombre }}</h1>
-      <p>{{ evento.fecha|date:"d/m/Y" }}{% if evento.hora %} · {{ evento.hora|time:"H:i" }}{% endif %} · {{ evento.lugar }}</p>
+      <div class="worker-detail-summary">
+        <span><span aria-hidden="true">◷</span> {{ evento.fecha|date:"d/m/Y" }}{% if evento.hora %} · {{ evento.hora|time:"H:i" }}{% endif %}</span>
+        <span><span aria-hidden="true">⌖</span> {{ evento.lugar }}</span>
+      </div>
     </div>
-    <div class="button-group">{% include "eventos/estado.html" with objeto=evento only %}</div>
+    <div class="worker-detail-status">{% include "eventos/estado.html" with objeto=evento only %}</div>
   </header>
 
-  <section class="surface detail-panel">
-    <h2>Datos del evento</h2>
-    <dl class="facts">
-      <div><dt>Tipo</dt><dd>{{ evento.tipo }}</dd></div>
-      <div><dt>Asistentes</dt><dd>{{ evento.cantidad_asistencia|default:"Sin datos" }}</dd></div>
-      <div class="fact-wide"><dt>Descripción</dt><dd>{{ evento.descripcion|default:"Sin descripción"|linebreaksbr }}</dd></div>
-    </dl>
-  </section>
+  <div class="worker-detail-grid">
+    <section class="surface worker-detail-panel" aria-labelledby="datos-evento-titulo">
+      <header class="worker-detail-panel-heading">
+        <div><span class="worker-section-kicker">Información general</span><h2 id="datos-evento-titulo">Datos del evento</h2></div>
+        <span class="worker-detail-panel-icon" aria-hidden="true">▦</span>
+      </header>
+      <dl class="worker-detail-facts">
+        <div><dt>Tipo de evento</dt><dd>{{ evento.tipo|default:"Sin especificar" }}</dd></div>
+        <div><dt>Asistentes</dt><dd>{{ evento.cantidad_asistencia|default:"Sin datos" }}</dd></div>
+        <div class="worker-detail-fact-wide"><dt>Descripción</dt><dd>{{ evento.descripcion|default:"Sin descripción"|linebreaksbr }}</dd></div>
+      </dl>
+    </section>
 
-  <section class="surface detail-panel">
-    <h2>Mi participación</h2>
-    <dl class="facts">
-      <div><dt>Tarea</dt><dd>{{ participacion.tarea }}</dd></div>
-      <div><dt>Fecha de Pago</dt><dd>
-        {% if participacion.pagado %}Pagado{% if participacion.fecha_pago %} el {{ participacion.fecha_pago|date:"d/m/Y" }}
-        {% endif %}{% else %}Pendiente{% endif %} · ${{ participacion.monto_pago }}</dd></div>
-      <div class="fact-wide"><dt>Observaciones del administrador</dt><dd>{{ participacion.observaciones|default:"Sin observaciones"|linebreaksbr }}</dd></div>
-    </dl>
-  </section>
 
-  <section class="surface detail-panel">
-    <h2>Compañeros en este evento</h2>
-    <ul class="record-list">
-      {% for companero in companeros %}
-        <li><strong>{{ companero.trabajador.username }}</strong><span class="record-meta">{{ companero.tarea }}</span></li>
-      {% empty %}
-        <li class="empty-state">Eres el único trabajador asignado.</li>
-      {% endfor %}
-    </ul>
-  </section>
+    <section class="surface worker-detail-panel" aria-labelledby="mi-participacion-titulo">
+      <header class="worker-detail-panel-heading">
+        <div><span class="worker-section-kicker">Tu asignación</span><h2 id="mi-participacion-titulo">Mi participación</h2></div>
+        <span class="worker-detail-panel-icon" aria-hidden="true">✓</span>
+      </header>
+      <div class="worker-assignment-highlight">
+        <span class="worker-info-label">Tarea asignada</span>
+        <strong>{{ participacion.tarea }}</strong>
+      </div>
+      <div class="worker-payment-box">
+        <div><span class="worker-info-label">Pago asignado</span><strong>${{ participacion.monto_pago|floatformat:0 }}</strong></div>
+        <div>
+          <span class="worker-info-label">Estado</span>
+          {% if participacion.pagado %}
+            <span class="status status-success">Pagado{% if participacion.fecha_pago %} · {{ participacion.fecha_pago|date:"d/m/Y" }}{% endif %}</span>
+          {% elif evento.estado == "cancelado" %}
+            <span class="status">No aplica</span>
+          {% else %}
+            <span class="status status-warning">Pendiente</span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="worker-detail-note">
+        <span class="worker-info-label">Observaciones del administrador</span>
+        <p>{{ participacion.observaciones|default:"Sin observaciones"|linebreaksbr }}</p>
+      </div>
+    </section>
+
+    <section class="surface worker-detail-panel worker-detail-wide" aria-labelledby="implementos-evento-titulo">
+      <header class="worker-detail-panel-heading">
+        <div><span class="worker-section-kicker">Equipo necesario</span><h2 id="implementos-evento-titulo">Implementos que se utilizarán</h2></div>
+        <span class="worker-count">{{ implementos_evento|length }}</span>
+      </header>
+      {% if implementos_evento %}
+        <ul class="worker-supply-list">
+          {% for uso in implementos_evento %}
+            <li>
+              <span class="worker-supply-name"><span class="worker-supply-icon" aria-hidden="true">▣</span><strong>{{ uso.implemento.nombre }}</strong></span>
+              <span class="worker-supply-quantity">{{ uso.cantidad }} <small>{% if uso.cantidad == 1 %}unidad{% else %}unidades{% endif %}</small></span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="worker-empty"><span aria-hidden="true">▣</span><p>No se han registrado implementos para este evento.</p></div>
+      {% endif %}
+    </section>
+
+    <section class="surface worker-detail-panel worker-detail-wide" aria-labelledby="companeros-titulo">
+      <header class="worker-detail-panel-heading">
+        <div><span class="worker-section-kicker">Equipo asignado</span><h2 id="companeros-titulo">Compañeros en este evento</h2></div>
+        <span class="worker-count">{{ companeros|length }}</span>
+      </header>
+      {% if companeros %}
+        <ul class="worker-colleague-list">
+          {% for companero in companeros %}
+            <li>
+              <span class="worker-colleague-avatar" aria-hidden="true">{{ companero.trabajador.username|first|upper }}</span>
+              <span class="worker-colleague-name"><strong>{{ companero.trabajador.get_full_name|default:companero.trabajador.username }}</strong><small>{{ companero.tarea }}</small></span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="worker-empty"><span aria-hidden="true">✳</span><p>Eres el único trabajador asignado a este evento.</p></div>
+      {% endif %}
+    </section>
+  </div>
+</div>
 {% endblock %}
