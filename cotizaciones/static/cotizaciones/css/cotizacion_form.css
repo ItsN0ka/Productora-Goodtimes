@@ -1,0 +1,12 @@
+.time-slot-field { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }
+.time-slot-field legend { float: none; width: auto; margin-bottom: .4rem; font-size: 1rem; font-weight: 600; }
+.time-slot-help, .time-slot-message { margin: 0 0 .75rem; color: #657064; font-size: .9rem; }
+.time-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: .55rem; }
+.time-slot-option { position: relative; min-width: 0; cursor: pointer; }
+.time-slot-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.time-slot-option span { display: grid; min-height: 2.8rem; place-items: center; padding: .55rem .7rem; border: 1px solid #d9d9cc; border-radius: .4rem; background: #fffefa; color: #26392e; font-weight: 600; }
+.time-slot-option input:checked + span { border-color: #182018; background: #182018; color: #fffefa; }
+.time-slot-option input:focus-visible + span { outline: 3px solid #8eb3e7; outline-offset: 2px; }
+.time-slot-option input:disabled + span { border-color: #e2e0d8; background: #eeede8; color: #96958d; text-decoration: line-through; cursor: not-allowed; }
+.time-slot-option:has(input:disabled) { cursor: not-allowed; }
+.time-slot-message { min-height: 1.4em; margin-top: .65rem; margin-bottom: 0; }
