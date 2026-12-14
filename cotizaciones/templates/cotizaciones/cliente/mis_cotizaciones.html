@@ -3,48 +3,83 @@
 {% block titulo %}Mis cotizaciones{% endblock %}
 
 {% block contenido %}
-  <header class="page-heading page-hero">
-    <div>
-      <h1>Mis cotizaciones</h1>
-      <p>Revisa el estado de tus solicitudes y las propuestas de GoodTimes.</p>
-    </div>
-    <div class="button-group"><a href="{% url 'crear_cotizacion' %}" class="btn btn-primary"><span aria-hidden="true">+</span> Nueva cotización</a></div>
-  </header>
-  <dl class="dashboard-metrics" aria-label="Resumen de mis cotizaciones">
-    <div class="surface"><dt>Solicitudes enviadas</dt><dd>{{ cotizaciones|length }}</dd></div>
-    <div class="surface"><dt>Pendientes</dt><dd>{{ solicitudes_pendientes }}</dd></div>
-    <div class="surface"><dt>Aceptadas</dt><dd>{{ solicitudes_aceptadas }}</dd></div>
-  </dl>
-
-  <section class="surface data-panel" aria-labelledby="mis-solicitudes">
-    <header class="panel-header"><h2 id="mis-solicitudes">Mis solicitudes</h2></header>
-    {% if cotizaciones %}
-      <div class="table-responsive data-scroll" role="region" aria-label="Mis solicitudes de cotización" tabindex="0">
-        <table class="table data-table" role="table">
-          <thead role="rowgroup">
-            <tr role="row">
-              <th scope="col" role="columnheader">N.º</th>
-              <th scope="col" role="columnheader">Evento</th>
-              <th scope="col" role="columnheader">Fecha</th>
-              <th scope="col" role="columnheader">Estado</th>
-              <th scope="col" role="columnheader">Acción</th>
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            {% for cotizacion in cotizaciones %}
-              <tr role="row">
-                <td role="cell"><span class="mobile-cell-label" aria-hidden="true">N.º</span><div class="cell-value">{{ cotizacion.id }}</div></td>
-                <th scope="row" role="rowheader"><strong>{{ cotizacion.nombre_evento }}</strong><small>{{ cotizacion.tipo_evento }}</small></th>
-                <td class="date-cell" role="cell"><span class="mobile-cell-label" aria-hidden="true">Fecha</span><div class="cell-value">{{ cotizacion.fecha|date:"d/m/Y" }}<small>{{ cotizacion.hora|time:"H:i" }}</small></div></td>
-                <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Estado</span><div class="cell-value">{% if cotizacion.estado == 'PEN' and cotizacion.cotizacion.estado == 'ENV' %}<span class="status status-info">Propuesta recibida</span>{% else %}{% include "eventos/estado.html" with objeto=cotizacion only %}{% endif %}</div></td>
-                <td role="cell"><span class="mobile-cell-label" aria-hidden="true">Acción</span><div class="cell-value"><a href="{% url 'detalle_cotizacion' cotizacion.pk %}" class="btn btn-outline-primary btn-sm">Ver solicitud</a></div></td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+  <div class="client-quotes-page">
+    <header class="page-heading page-hero client-quotes-hero">
+      <div>
+        <span class="client-quotes-eyebrow">Espacio cliente</span>
+        <h1>Mis cotizaciones</h1>
+        <p>Revisa tus solicitudes y las propuestas preparadas por GoodTimes.</p>
       </div>
-    {% else %}
-      <p class="empty-state">Aún no tienes cotizaciones registradas.</p>
-    {% endif %}
-  </section>
+      <a href="{% url 'crear_cotizacion' %}" class="btn btn-primary client-new-quote"><span aria-hidden="true">+</span> Nueva cotización</a>
+    </header>
+
+    <dl class="client-quote-metrics" aria-label="Resumen de mis cotizaciones">
+      <div class="surface">
+        <dt>Solicitudes enviadas</dt>
+        <dd class="client-metric-value">{{ cotizaciones|length }}</dd>
+        <dd class="client-metric-caption">Solicitudes registradas en tu cuenta</dd>
+      </div>
+      <div class="surface">
+        <dt>Pendientes</dt>
+        <dd class="client-metric-value">{{ solicitudes_pendientes }}</dd>
+        <dd class="client-metric-caption">Esperando respuesta de GoodTimes</dd>
+      </div>
+      <div class="surface">
+        <dt>Aceptadas</dt>
+        <dd class="client-metric-value">{{ solicitudes_aceptadas }}</dd>
+        <dd class="client-metric-caption">Propuestas aceptadas</dd>
+      </div>
+    </dl>
+
+    <section class="surface client-quotes-panel" aria-labelledby="mis-solicitudes">
+      <header class="client-quotes-heading">
+        <div>
+          <span class="client-quotes-eyebrow">Seguimiento</span>
+          <h2 id="mis-solicitudes">Tus solicitudes</h2>
+          <p>Selecciona una solicitud para revisar su estado y los detalles de la propuesta.</p>
+        </div>
+        <span class="client-quotes-count">{{ cotizaciones|length }}</span>
+      </header>
+
+      {% if cotizaciones %}
+        <div class="client-quote-grid">
+          {% for cotizacion in cotizaciones %}
+            <article class="client-quote-card">
+              <header class="client-quote-card-heading">
+                <span class="client-quote-number">Solicitud #{{ cotizacion.id }}</span>
+                {% if cotizacion.estado == 'PEN' and cotizacion.cotizacion.estado == 'ENV' %}
+                  <span class="status status-info">Propuesta recibida</span>
+                {% else %}
+                  {% include "eventos/estado.html" with objeto=cotizacion only %}
+                {% endif %}
+              </header>
+
+              <h3>{{ cotizacion.nombre_evento }}</h3>
+              <p class="client-quote-type">{{ cotizacion.servicio.nombre|default:cotizacion.tipo_evento }}</p>
+
+              <dl class="client-quote-details">
+                <div>
+                  <dt>Fecha del evento</dt>
+                  <dd>{{ cotizacion.fecha|date:"d/m/Y" }} <span>{{ cotizacion.hora|time:"H:i" }}</span></dd>
+                </div>
+                <div>
+                  <dt>Asistentes</dt>
+                  <dd>{{ cotizacion.cantidad_asistencia }}</dd>
+                </div>
+              </dl>
+
+              <a href="{% url 'detalle_cotizacion' cotizacion.pk %}" class="btn btn-outline-primary client-quote-link">Ver solicitud <span aria-hidden="true">→</span></a>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="client-quotes-empty">
+          <span class="client-quotes-empty-mark" aria-hidden="true">✳</span>
+          <h3>Aún no tienes cotizaciones</h3>
+          <p>Cuando envíes una solicitud, podrás revisar aquí su estado y la propuesta.</p>
+          <a href="{% url 'crear_cotizacion' %}" class="btn btn-primary">Solicitar una cotización</a>
+        </div>
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

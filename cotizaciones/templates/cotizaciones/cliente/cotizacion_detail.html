@@ -1,4 +1,5 @@
 {% extends "eventos/base.html" %}
+{% load static %}
 
 {% block titulo %}Detalle de la cotización{% endblock %}
 
@@ -15,6 +16,8 @@
       <h2>Datos de la solicitud</h2>
       <dl class="facts">
         <div><dt>Servicio solicitado</dt><dd>{{ obj.servicio.nombre|default:obj.tipo_evento }}</dd></div>
+        <div><dt>Teléfono de contacto</dt><dd>{{ obj.telefono_contacto }}</dd></div>
+        <div><dt>RUT de contacto</dt><dd>{{ obj.rut_contacto }}</dd></div>
         <div><dt>Fecha</dt><dd>{{ obj.fecha|date:"d/m/Y" }}</dd></div>
         <div><dt>Hora</dt><dd>{{ obj.hora|time:"H:i" }}</dd></div>
         <div><dt>Lugar</dt><dd>{{ obj.lugar }}</dd></div>
@@ -52,11 +55,11 @@
 
       {% if respuesta.estado == 'ENV' and not obj.evento_id %}
         <div class="action-row">
-          <form method="post" action="{% url 'aceptar_cotizacion' obj.pk %}" onsubmit="return confirm('¿Seguro que quieres aceptar esta cotización?');">
+          <form method="post" action="{% url 'aceptar_cotizacion' obj.pk %}" data-confirm="¿Seguro que quieres aceptar esta cotización?">
             {% csrf_token %}
             <button type="submit" class="btn btn-primary">Aceptar cotización</button>
           </form>
-          <form method="post" action="{% url 'rechazar_cotizacion' obj.pk %}" onsubmit="return confirm('¿Seguro que quieres rechazar esta cotización?');">
+          <form method="post" action="{% url 'rechazar_cotizacion' obj.pk %}" data-confirm="¿Seguro que quieres rechazar esta cotización?">
             {% csrf_token %}
             <button type="submit" class="btn btn-outline-danger">Rechazar cotización</button>
           </form>
@@ -70,7 +73,7 @@
       <p class="empty-state">{% if obj.estado == 'CAN' %}Esta solicitud fue cancelada.{% else %}La solicitud está esperando la respuesta de GoodTimes.{% endif %}</p>
     {% endif %}
     {% if obj.estado == 'PEN' and not obj.evento_id %}
-      <form method="post" action="{% url 'cancelar_solicitud' obj.pk %}" onsubmit="return confirm('¿Seguro que quieres cancelar esta solicitud?');">
+      <form method="post" action="{% url 'cancelar_solicitud' obj.pk %}" data-confirm="¿Seguro que quieres cancelar esta solicitud?">
         {% csrf_token %}
         <label for="motivo" class="form-label mt-3">Motivo de la cancelación (opcional)</label>
         <textarea id="motivo" name="motivo" maxlength="200" rows="2" class="form-control"></textarea>
@@ -80,4 +83,8 @@
       <p class="alert alert-secondary mt-3 mb-0">Cancelada el {{ obj.fecha_cancelacion|date:"d/m/Y H:i" }}{% if obj.motivo_cancelacion %}. Motivo: {{ obj.motivo_cancelacion }}{% endif %}</p>
     {% endif %}
   </section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'cotizaciones/js/confirmaciones.js' %}" defer></script>
 {% endblock %}
