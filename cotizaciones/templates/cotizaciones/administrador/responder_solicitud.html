@@ -17,6 +17,8 @@
     <h2>Datos de la solicitud</h2>
     <dl class="facts">
       <div><dt>Cliente</dt><dd>{{ solicitud.cliente.username }}</dd></div>
+      <div><dt>Teléfono</dt><dd><a href="tel:{{ solicitud.telefono_contacto }}">{{ solicitud.telefono_contacto }}</a></dd></div>
+      <div><dt>RUT</dt><dd>{{ solicitud.rut_contacto }}</dd></div>
       <div><dt>Servicio solicitado</dt><dd>{{ solicitud.servicio.nombre|default:solicitud.tipo_evento }}</dd></div>
       <div><dt>Fecha y hora</dt><dd>{{ solicitud.fecha|date:"d/m/Y" }} · {{ solicitud.hora|time:"H:i" }}</dd></div>
       <div><dt>Lugar</dt><dd>{{ solicitud.lugar }}</dd></div>
