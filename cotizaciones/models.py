@@ -27,7 +27,15 @@ class SolicitudCotizacion(models.Model):
         related_name='solicitudes_cotizacion', verbose_name='Servicio solicitado',
     )
     nombre_evento = models.CharField(max_length=45, verbose_name='Nombre del evento')
-    cantidad_asistencia = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(1000000)], verbose_name='Cantidad de asistentes')
+    # Contacto ingresado al solicitar la cotización. Se permiten vacíos
+    # en registros históricos; el formulario exige estos datos en solicitudes nuevas.
+    telefono_contacto = models.CharField(
+        max_length=20, blank=True, default='', verbose_name='Teléfono de contacto'
+    )
+    rut_contacto = models.CharField(
+        max_length=12, blank=True, default='', verbose_name='RUT de contacto'
+    )
+    cantidad_asistencia = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(3000)], verbose_name='Cantidad de asistentes')
     lugar = models.CharField(max_length=45, verbose_name='Lugar')
     fecha = models.DateField(verbose_name='Fecha')
     hora = models.TimeField(verbose_name='Hora')

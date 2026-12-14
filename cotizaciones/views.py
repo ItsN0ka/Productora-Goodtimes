@@ -1,14 +1,15 @@
 from collections import Counter
 
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.db import transaction
 from django.core.exceptions import ValidationError
 from decimal import Decimal
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, time
 from eventos.decorators import administrador_required
 from eventos.models import Evento, DetalleEvento, UsoImplemento, Implemento
 from .models import SolicitudCotizacion, Cotizacion, DetalleServicioCotizacion, DetalleImplementoCotizacion
@@ -45,28 +46,55 @@ def _fecha_disponible(fecha, hora, magnitud, excluir_pk=None):
     return True
 
 
+HORARIOS_COTIZACION = tuple(time(hour=hora) for hora in range(10, 22, 2))
+
+
+@login_required(login_url="iniciar_sesion")
+def horarios_disponibles(request):
+    fecha = parse_date(request.GET.get("fecha", ""))
+    magnitud = request.GET.get("magnitud", "")
+    validas = {codigo for codigo, _ in SolicitudCotizacion.MAGNITUDES}
+    if fecha is None or magnitud not in validas:
+        return JsonResponse({"error": "Fecha o magnitud no válida.", "horarios": []}, status=400)
+
+    horarios = []
+    for hora in HORARIOS_COTIZACION:
+        disponible = (
+            fecha >= timezone.localdate()
+            and (magnitud != "GRA" or hora == time(10, 0))
+            and _fecha_disponible(fecha, hora, magnitud)
+        )
+        horarios.append({"valor": hora.strftime("%H:%M"), "disponible": disponible})
+
+    mensaje = ""
+    if fecha < timezone.localdate():
+        mensaje = "La fecha del evento no puede ser anterior a hoy."
+    return JsonResponse({"horarios": horarios, "mensaje": mensaje})
+
+
 #COTIZACIONES DEL CLIENTE
 @login_required(login_url="iniciar_sesion")
 def crear_cotizacion(request):
-    form = SolicitudCotizacionForm(request.POST or None)
-    if request.method == 'POST':
-        if form.is_valid():
-            ## que no se pueda poner una fecha pasada a la de hoy
-            if form.cleaned_data['fecha'] < timezone.localdate():
-                messages.error(request, 'La fecha del evento no puede ser anterior a hoy')
-            #que la fecha y hora no choquen con un evento ya aceptado
-            elif not _fecha_disponible(form.cleaned_data['fecha'], form.cleaned_data['hora'], form.cleaned_data['magnitud']):
-                messages.error(request, 'Esa fecha y hora no está disponible para un evento de esa magnitud.')
-            else:
-                #se guarda sin enviar a la bd 
-                cotizacion = form.save(commit=False)
-                cotizacion.cliente = request.user
-                cotizacion.tipo_evento = cotizacion.servicio.nombre
-                cotizacion.save()
-                messages.success(request, 'Cotización enviada correctamente.')
-                return redirect('mis_cotizaciones')
-    #sino se renderiza al formulario de la cotizacion
-    return render(request, 'cotizaciones/cliente/cotizacion_form.html', {'form': form, 'accion': 'Solicitar'})
+    datos = request.POST if request.method == "POST" else None
+    form = SolicitudCotizacionForm(datos)
+    if request.method == "POST" and form.is_valid():
+        fecha = form.cleaned_data["fecha"]
+        hora = form.cleaned_data["hora"]
+        magnitud = form.cleaned_data["magnitud"]
+        if not _fecha_disponible(fecha, hora, magnitud):
+            form.add_error("hora", "Ese horario acaba de ocuparse. Elige otro bloque disponible.")
+        else:
+            solicitud = form.save(commit=False)
+            solicitud.cliente = request.user
+            solicitud.tipo_evento = solicitud.servicio.nombre
+            solicitud.save()
+            messages.success(request, "Cotización enviada correctamente.")
+            return redirect("mis_cotizaciones")
+    return render(
+        request,
+        "cotizaciones/cliente/cotizacion_form.html",
+        {"form": form, "accion": "Solicitar"},
+    )
 
 @login_required(login_url="iniciar_sesion")
 def mis_cotizaciones(request):
@@ -147,6 +175,15 @@ def aceptar_cotizacion(request, pk):
             )
             evento.full_clean()
             evento.save()
+
+            # El cliente eligió el servicio al solicitar la cotización.
+            # No lleva precio separado: el total cotizado se calcula con implementos.
+            if solicitud.servicio_id:
+                DetalleEvento.objects.get_or_create(
+                    evento=evento,
+                    servicio_id=solicitud.servicio_id,
+                    defaults={"precio_acordado": Decimal("0.00")},
+                )
 
             for linea in lineas_implementos:
                 uso = UsoImplemento(
