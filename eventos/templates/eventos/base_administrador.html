@@ -72,7 +72,7 @@
             <span class="account-avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
             <div class="admin-account-details">
               <strong>{{ user.get_full_name|default:user.username }}</strong>
-              <a href="{% url 'cerrar_sesion' %}">Cerrar sesión</a>
+              <form method="post" action="{% url 'cerrar_sesion' %}" class="m-0">{% csrf_token %}<button type="submit" class="admin-logout">Cerrar sesión</button></form>
             </div>
           </div>
         </div>
