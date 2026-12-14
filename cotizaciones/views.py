@@ -1,7 +1,9 @@
 from collections import Counter
+from functools import wraps
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import Http404, JsonResponse
+from django.core.exceptions import PermissionDenied
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
@@ -11,8 +13,25 @@ from django.core.exceptions import ValidationError
 from decimal import Decimal
 from datetime import datetime, timedelta, time
 from eventos.decorators import administrador_required
+from registro.models import Perfil
 from eventos.models import Evento, DetalleEvento, UsoImplemento, Implemento
 from .models import SolicitudCotizacion, Cotizacion, DetalleServicioCotizacion, DetalleImplementoCotizacion
+def cliente_required(view_func):
+    """Permite estas vistas solo a usuarios autenticados con rol Cliente."""
+    @login_required(login_url="iniciar_sesion")
+    @wraps(view_func)
+    def wrapped_view(request, *args, **kwargs):
+        es_cliente = Perfil.objects.filter(
+            user=request.user,
+            rol__nombre="Cliente",
+        ).exists()
+        if not es_cliente:
+            raise PermissionDenied("Esta sección está disponible para clientes.")
+        return view_func(request, *args, **kwargs)
+
+    return wrapped_view
+
+
 from .forms import (
     SolicitudCotizacionForm,
     CotizacionForm,
@@ -49,7 +68,7 @@ def _fecha_disponible(fecha, hora, magnitud, excluir_pk=None):
 HORARIOS_COTIZACION = tuple(time(hour=hora) for hora in range(10, 22, 2))
 
 
-@login_required(login_url="iniciar_sesion")
+@cliente_required
 def horarios_disponibles(request):
     fecha = parse_date(request.GET.get("fecha", ""))
     magnitud = request.GET.get("magnitud", "")
@@ -73,7 +92,7 @@ def horarios_disponibles(request):
 
 
 #COTIZACIONES DEL CLIENTE
-@login_required(login_url="iniciar_sesion")
+@cliente_required
 def crear_cotizacion(request):
     datos = request.POST if request.method == "POST" else None
     form = SolicitudCotizacionForm(datos)
@@ -96,7 +115,7 @@ def crear_cotizacion(request):
         {"form": form, "accion": "Solicitar"},
     )
 
-@login_required(login_url="iniciar_sesion")
+@cliente_required
 def mis_cotizaciones(request):
     #el cliente solo ve sus propias cotizaciones
     cotizaciones = SolicitudCotizacion.objects.filter(cliente=request.user).select_related('cotizacion').order_by('-created_at')
@@ -111,7 +130,7 @@ def mis_cotizaciones(request):
         },
     )
 
-@login_required(login_url="iniciar_sesion")
+@cliente_required
 def detalle_cotizacion(request, pk):
     solicitud = get_object_or_404(SolicitudCotizacion, pk=pk, cliente=request.user)
     respuesta = Cotizacion.objects.filter(solicitud=solicitud, estado__in=['ENV', 'ACE', 'REC']).select_related(
@@ -124,12 +143,23 @@ def detalle_cotizacion(request, pk):
     )
 
 
-@login_required(login_url='iniciar_sesion')
+@cliente_required
 @transaction.atomic
 def aceptar_cotizacion(request, pk):
     if request.method != 'POST':
         return redirect('detalle_cotizacion', pk=pk)
 
+    solicitud_sin_bloquear = get_object_or_404(
+        SolicitudCotizacion, pk=pk, cliente=request.user
+    )
+    # Serializa aceptaciones del mismo día en bases de datos que soportan
+    # select_for_update; todas las solicitudes del día se bloquean en orden.
+    list(
+        SolicitudCotizacion.objects.select_for_update()
+        .filter(fecha=solicitud_sin_bloquear.fecha)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
     solicitud = get_object_or_404(
         SolicitudCotizacion.objects.select_for_update(), pk=pk, cliente=request.user
     )
@@ -208,7 +238,7 @@ def aceptar_cotizacion(request, pk):
     return redirect('detalle_cotizacion', pk=pk)
 
 
-@login_required(login_url="iniciar_sesion")
+@cliente_required
 def rechazar_cotizacion(request, pk):
     #buscar la solicitud solo dentro de las del cliente que inicio sesion
     solicitud = get_object_or_404(SolicitudCotizacion, pk=pk, cliente=request.user)
@@ -228,7 +258,7 @@ def rechazar_cotizacion(request, pk):
     #vuelve al detalle de la cotizacion
     return redirect('detalle_cotizacion', pk=pk)
 
-@login_required(login_url="iniciar_sesion")
+@cliente_required
 def cancelar_solicitud(request, pk):
     #el cliente solo puede cancelar sus propias solicitudes
     solicitud = get_object_or_404(SolicitudCotizacion, pk=pk, cliente=request.user)
@@ -365,6 +395,8 @@ def agregar_implemento_cotizacion(request, pk):
 
 @administrador_required
 def editar_detalle_cotizacion(request, pk, tipo, detalle_pk):
+    if tipo not in ('servicio', 'implemento'):
+        raise Http404
     cotizacion = get_object_or_404(Cotizacion, solicitud_id=pk)
     if tipo == 'servicio':
         modelo, clase_form = DetalleServicioCotizacion, DetalleServicioCotizacionForm
