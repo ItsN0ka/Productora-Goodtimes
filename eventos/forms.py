@@ -213,14 +213,12 @@ class ParticipacionTrabajadorForm(forms.ModelForm):
 class EditarParticipacionTrabajadorForm(forms.ModelForm):
     class Meta:
         model = ParticipacionTrabajador
-        fields = ("trabajador", "tarea", "observaciones", "monto_pago", "pagado", "fecha_pago")
+        fields = ("trabajador", "tarea", "observaciones", "monto_pago")
         widgets = {
             "trabajador": forms.Select(attrs={"class": "form-select"}),
             "tarea": forms.TextInput(attrs={"class": "form-control"}),
             "observaciones": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
             "monto_pago": forms.NumberInput(attrs={"class": "form-control", "min": 0}),
-            "pagado": forms.CheckboxInput(attrs={"class": "form-check-input"}),
-            "fecha_pago": forms.DateInput(attrs={"class": "form-control", "type": "date"}, format = "%Y-%m-%d"),
         }
 
     def __init__(self, *args, evento=None, **kwargs):
@@ -255,35 +253,16 @@ class EditarParticipacionTrabajadorForm(forms.ModelForm):
             ):
                 self.add_error(
                     "trabajador",
-                    "No puedes cambiar al trabajador porque esta participación ya tiene feedback.",
+                    "No puedes cambiar al trabajador porque esta participación conserva un registro histórico asociado.",
                 )
 
-        #validaciones del pago del trabajador
+        # El estado y la fecha del pago se administran desde la ventana de pagos.
         monto_pago = cleaned_data.get("monto_pago")
-        pagado = cleaned_data.get("pagado")
-        fecha_pago = cleaned_data.get("fecha_pago")
         if monto_pago is not None and monto_pago > 10000000:
             self.add_error("monto_pago", "El monto no puede ser mayor a $10000000.")
-        if pagado and not monto_pago:
-            self.add_error("monto_pago", "Para marcarlo como pagado el monto debe ser mayor a 0.")
-        if pagado and not fecha_pago:
-            self.add_error("fecha_pago", "Indica la fecha en que se pagó.")
-        if fecha_pago and not pagado:
-            self.add_error("pagado", "Si tiene fecha de pago, márcalo como pagado.")
-        if fecha_pago and fecha_pago > timezone.localdate():
-            self.add_error("fecha_pago", "La fecha de pago no puede ser futura.")
 
         return cleaned_data
 
-
-class FeedbackTrabajadorForm(forms.ModelForm):
-    class Meta:
-        model = FeedbackTrabajador
-        fields = ("calificacion", "comentario")
-        widgets = {
-            "calificacion": forms.NumberInput(attrs={"class": "form-control", "min": 1, "max": 5}),
-            "comentario": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
-        }
 
 class AgregarMantenimientoForm(forms.Form):
     implemento = forms.ModelChoiceField(
@@ -488,3 +467,5 @@ class PagoTrabajadorForm(forms.ModelForm):
         if fecha > timezone.localdate():
             raise forms.ValidationError("La fecha de pago no puede ser futura.")
         return fecha
+
+

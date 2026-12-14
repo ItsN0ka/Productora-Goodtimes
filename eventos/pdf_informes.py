@@ -133,6 +133,10 @@ def crear_pdf_informe_evento(evento, solicitud, servicios, implementos, trabajad
             Paragraph(f"<b>Lugar</b><br/>{_texto(evento.lugar)}", estilos["celda"]),
             Paragraph(f"<b>Asistentes</b><br/>{_texto(evento.cantidad_asistencia or 'Sin datos')}", estilos["celda"]),
         ],
+        [
+            Paragraph(f"<b>RUT del cliente</b><br/>{_texto(solicitud.rut_contacto if solicitud else '')}", estilos["celda"]),
+            Paragraph(f"<b>Teléfono</b><br/>{_texto(solicitud.telefono_contacto if solicitud else '')}", estilos["celda"]),
+        ],
     ]
     tabla_datos = Table(datos, colWidths=[ancho / 2, ancho / 2], hAlign="LEFT")
     tabla_datos.setStyle(TableStyle([
@@ -155,12 +159,20 @@ def crear_pdf_informe_evento(evento, solicitud, servicios, implementos, trabajad
         ))
 
     historia.append(Paragraph("Servicios", estilos["seccion"]))
-    filas_servicios = [["Servicio", "Precio acordado"]]
-    for detalle in servicios:
-        filas_servicios.append([
-            Paragraph(_texto(detalle.servicio.nombre), estilos["celda"]),
-            Paragraph(_clp(detalle.precio_acordado), estilos["celda_derecha"]),
-        ])
+    if solicitud:
+        filas_servicios = [["Servicio", "Incluido en cotización"]]
+        for detalle in servicios:
+            filas_servicios.append([
+                Paragraph(_texto(detalle.servicio.nombre), estilos["celda"]),
+                Paragraph("Sí", estilos["celda_derecha"]),
+            ])
+    else:
+        filas_servicios = [["Servicio", "Precio acordado"]]
+        for detalle in servicios:
+            filas_servicios.append([
+                Paragraph(_texto(detalle.servicio.nombre), estilos["celda"]),
+                Paragraph(_clp(detalle.precio_acordado), estilos["celda_derecha"]),
+            ])
     if not servicios:
         filas_servicios.append([Paragraph("No hay servicios adicionales registrados.", estilos["celda_pequena"]), ""])
     tabla_servicios = Table(filas_servicios, colWidths=[ancho * .7, ancho * .3], repeatRows=1)

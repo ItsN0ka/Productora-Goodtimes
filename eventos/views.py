@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.db import transaction
 from django.db.models import ProtectedError, Count, Q, Sum
 from decimal import Decimal
-from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, cantidad_disponible_para_mantenimiento, PagoEvento
+from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, cantidad_disponible_para_mantenimiento, PagoEvento
 from . import cobros, flujo_caja
 from .forms import (
     EventoForm,
@@ -21,7 +21,6 @@ from .forms import (
     EditarUsoImplementoForm,
     ParticipacionTrabajadorForm,
     EditarParticipacionTrabajadorForm,
-    FeedbackTrabajadorForm,
     EstadoMantenimientoForm,
     AgregarMantenimientoForm,
     PagoEventoForm,
@@ -138,7 +137,7 @@ def resumen_evento(request, pk):
         "servicios_evento": servicios,
         "implementos_evento": evento.implementos_usados.select_related("implemento"),
         "participaciones_trabajador": evento.participaciones.select_related(
-            "trabajador", "feedback"
+            "trabajador"
         ),
         "precio_total": total,
     }
@@ -200,8 +199,12 @@ def editar_evento(request, pk):
     return render(request, "eventos/evento/evento_form.html", {"form": form, "evento": evento})
 
 def mostrar_detalle_evento(request, evento, form_trabajador=None):
+    solicitud_origen = SolicitudCotizacion.objects.filter(
+        evento=evento
+    ).select_related("cliente").first()
     contexto = {
         "evento": evento,
+        "solicitud_origen": solicitud_origen,
         "es_administrador": (
             request.user.is_authenticated
             and Perfil.objects.filter(
@@ -212,7 +215,7 @@ def mostrar_detalle_evento(request, evento, form_trabajador=None):
         "servicios_evento": evento.servicios.select_related("servicio"),
         "implementos_evento": evento.implementos_usados.select_related("implemento"),
         "participaciones_trabajador": evento.participaciones.select_related(
-            "trabajador", "feedback"
+            "trabajador"
         ),
         "form_trabajador": (
             form_trabajador if form_trabajador is not None
@@ -736,27 +739,6 @@ def eliminar_participacion_trabajador(request, pk, participacion_pk):
         "eventos/trabajadores/participacion_trabajador_delete.html",
         {"evento": evento, "participacion": participacion},
     )
-
-@administrador_required
-def registrar_feedback_trabajador(request, evento_pk, participacion_pk):
-    evento = get_object_or_404(Evento, pk=evento_pk)
-    participacion = get_object_or_404(ParticipacionTrabajador,pk=participacion_pk,evento=evento)
-    if FeedbackTrabajador.objects.filter(participacion=participacion).exists():
-        messages.info(request, "Esta participación ya tiene un feedback.")
-        return redirect("detalle_eventos", pk=evento.pk)
-    if request.method == "POST":
-        form = FeedbackTrabajadorForm(request.POST)
-        if form.is_valid():
-            feedback = form.save(commit=False)
-            feedback.participacion = participacion
-            feedback.evaluado_por = request.user
-            feedback.save()
-            messages.success(request, "Feedback registrado correctamente.")
-            return redirect("detalle_eventos", pk=evento.pk)
-    else:
-        form = FeedbackTrabajadorForm()
-
-    return render(request,"eventos/trabajadores/evento_feedback.html",{"evento": evento,"participacion": participacion,"form": form})
 
 #VISTA DEL TRABAJADOR
 def _es_trabajador(request):
