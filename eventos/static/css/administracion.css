@@ -73,6 +73,9 @@
 }
 .admin-public-link, .admin-account a { color: var(--admin-side-muted); font-size: .83rem; text-decoration: none; }
 .admin-public-link:hover, .admin-account a:hover { color: var(--admin-side-text); text-decoration: underline; }
+.admin-account-details form { margin: 0; }
+.admin-account-details .admin-logout { padding: 0; border: 0; background: none; color: var(--admin-side-muted); font: inherit; font-size: .83rem; cursor: pointer; }
+.admin-account-details .admin-logout:hover { color: var(--admin-side-text); text-decoration: underline; }
 .admin-public-link span { margin-inline-end: .3rem; }
 .admin-account { display: flex; align-items: center; gap: .6rem; }
 .admin-account-details { display: grid; min-width: 0; line-height: 1.36; }

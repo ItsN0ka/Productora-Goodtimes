@@ -926,11 +926,17 @@ def cuentas_por_cobrar(request):
 
 
 @administrador_required
+@transaction.atomic
 def pagos_evento(request, pk):
-    evento = get_object_or_404(Evento, pk=pk)
+    evento = get_object_or_404(
+        Evento.objects.select_for_update(), pk=pk
+    )
     cuenta = cobros.cuenta_de_evento(evento, timezone.localdate())
 
     if request.method == "POST":
+        # El evento bloqueado serializa los registros de pago y el saldo se
+        # vuelve a calcular dentro de la transacción antes de validar el monto.
+        cuenta = cobros.cuenta_de_evento(evento, timezone.localdate())
         form = PagoEventoForm(request.POST, request.FILES, saldo=cuenta.saldo)
         if cuenta.saldo <= 0:
             messages.error(request, "Este evento no tiene saldo pendiente.")
