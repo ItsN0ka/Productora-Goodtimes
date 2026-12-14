@@ -13,7 +13,7 @@
         {% if user.perfil.rol.nombre == 'Cliente' %}
           <a class="btn btn-primary" href="{% url 'mis_cotizaciones' %}">Ir a mis cotizaciones</a>
         {% else %}
-          <a class="btn btn-outline-secondary" href="{% url 'cerrar_sesion' %}">Cerrar sesión</a>
+          <form method="post" action="{% url 'cerrar_sesion' %}" class="m-0">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Cerrar sesión</button></form>
         {% endif %}
       </div>
     </div>
