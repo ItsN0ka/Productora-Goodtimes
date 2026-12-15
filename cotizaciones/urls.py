@@ -5,6 +5,7 @@ urlpatterns = [
     #cliente
     path('', views.mis_cotizaciones, name='mis_cotizaciones'),
     path('crear/', views.crear_cotizacion, name='crear_cotizacion'),
+    path('horarios-disponibles/', views.horarios_disponibles, name='horarios_disponibles'),
     path('<int:pk>/', views.detalle_cotizacion, name='detalle_cotizacion'),
     path('<int:pk>/aceptar/', views.aceptar_cotizacion, name='aceptar_cotizacion'),
     path('<int:pk>/rechazar/', views.rechazar_cotizacion, name='rechazar_cotizacion'),

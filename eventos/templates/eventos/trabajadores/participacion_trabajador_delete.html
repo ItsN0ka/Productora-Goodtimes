@@ -10,7 +10,7 @@
     </header>
     <div class="editor-body">
       <p>¿Quieres quitar a <strong>{{ participacion.trabajador.username }}</strong> del evento <strong>{{ evento.nombre }}</strong>?</p>
-      {% if participacion.feedback %}<p class="alert alert-warning">Al quitar esta participación también se eliminará su feedback.</p>{% endif %}
+      {% if participacion.feedback %}<p class="alert alert-warning">Al quitar esta participación también se eliminará un registro histórico asociado.</p>{% endif %}
       <form method="post" class="editor-form">
         {% csrf_token %}
         <div class="action-row">
@@ -21,3 +21,4 @@
     </div>
   </article>
 {% endblock %}
+

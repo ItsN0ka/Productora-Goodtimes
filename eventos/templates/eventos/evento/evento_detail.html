@@ -20,6 +20,9 @@
         <div><dt>Fecha</dt><dd>{{ evento.fecha|date:"d/m/Y" }}</dd></div>
         <div><dt>Hora</dt><dd>{{ evento.hora|default:"Sin hora definida" }}</dd></div>
         <div><dt>Lugar</dt><dd>{{ evento.lugar }}</dd></div>
+        <div><dt>Cliente</dt><dd>{% if solicitud_origen %}{{ solicitud_origen.cliente.get_full_name|default:solicitud_origen.cliente.username }}{% else %}—{% endif %}</dd></div>
+        <div><dt>RUT del cliente</dt><dd>{{ solicitud_origen.rut_contacto|default:"—" }}</dd></div>
+        <div><dt>Teléfono del cliente</dt><dd>{{ solicitud_origen.telefono_contacto|default:"—" }}</dd></div>
         <div class="fact-wide"><dt>Descripción</dt><dd>{{ evento.descripcion|default:"Sin descripción"|linebreaksbr }}</dd></div>
       </dl>
     </section>

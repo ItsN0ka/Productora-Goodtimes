@@ -2,7 +2,7 @@ import csv
 import re
 from datetime import date, time, timedelta
 
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse
 from django.urls import reverse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
@@ -10,23 +10,23 @@ from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.db import transaction
-from django.db.models import ProtectedError, Count, Q
-from django.db.models import Sum
+from django.db.models import ProtectedError, Count, Q, Sum
 from decimal import Decimal
+<<<<<<< HEAD
 from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, cantidad_disponible_para_mantenimiento
 from .models import Evento, DetalleEvento, Implemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, PagoEvento
 from . import cobros, flujo_caja, resumen_anual
+=======
+from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, cantidad_disponible_para_mantenimiento, PagoEvento
+from . import cobros, flujo_caja
+>>>>>>> 3b9217b218a012ae0ed03c45ecf52a556ac15c82
 from .forms import (
     EventoForm,
-    DetalleEventoForm,
-    EditarDetalleEventoForm,
-    UsoImplemtosForm,
     ImplementoInventarioForm,
     MovimientoInventarioForm,
     EditarUsoImplementoForm,
     ParticipacionTrabajadorForm,
     EditarParticipacionTrabajadorForm,
-    FeedbackTrabajadorForm,
     EstadoMantenimientoForm,
     AgregarMantenimientoForm,
     PagoEventoForm,
@@ -34,6 +34,7 @@ from .forms import (
 )
 from registro.models import Perfil
 from .decorators import administrador_required
+from .pdf_informes import crear_pdf_informe_evento
 from .templatetags.dinero import clp as cobros_formato_clp
 from cotizaciones.models import SolicitudCotizacion
 
@@ -168,11 +169,40 @@ def resumen_evento(request, pk):
         "servicios_evento": servicios,
         "implementos_evento": evento.implementos_usados.select_related("implemento"),
         "participaciones_trabajador": evento.participaciones.select_related(
-            "trabajador", "feedback"
+            "trabajador"
         ),
         "precio_total": total,
     }
     return render(request, "eventos/evento/evento_resumen.html", contexto)
+
+
+@administrador_required
+def descargar_informe_evento_pdf(request, pk):
+    evento = get_object_or_404(Evento, pk=pk)
+    servicios = list(evento.servicios.select_related("servicio"))
+    implementos = list(evento.implementos_usados.select_related("implemento"))
+    trabajadores = list(evento.participaciones.select_related("trabajador"))
+    pagos = list(evento.pagos.all())
+    solicitud = SolicitudCotizacion.objects.filter(evento=evento).select_related(
+        "cliente", "servicio", "cotizacion"
+    ).first()
+
+    if solicitud and hasattr(solicitud, "cotizacion"):
+        total = solicitud.cotizacion.precio
+    else:
+        total = sum((detalle.precio_acordado for detalle in servicios), Decimal("0"))
+
+    pdf = crear_pdf_informe_evento(
+        evento=evento,
+        solicitud=solicitud,
+        servicios=servicios,
+        implementos=implementos,
+        trabajadores=trabajadores,
+        pagos=pagos,
+        total=total,
+    )
+    nombre_archivo = f"informe_evento_{evento.pk:05d}.pdf"
+    return FileResponse(pdf, as_attachment=True, filename=nombre_archivo, content_type="application/pdf")
 
 
 @administrador_required
@@ -200,9 +230,13 @@ def editar_evento(request, pk):
 
     return render(request, "eventos/evento/evento_form.html", {"form": form, "evento": evento})
 
-def mostrar_detalle_evento(request, evento, form_servicio=None, form_implemento=None, form_trabajador=None,):
+def mostrar_detalle_evento(request, evento, form_trabajador=None):
+    solicitud_origen = SolicitudCotizacion.objects.filter(
+        evento=evento
+    ).select_related("cliente").first()
     contexto = {
         "evento": evento,
+        "solicitud_origen": solicitud_origen,
         "es_administrador": (
             request.user.is_authenticated
             and Perfil.objects.filter(
@@ -213,15 +247,7 @@ def mostrar_detalle_evento(request, evento, form_servicio=None, form_implemento=
         "servicios_evento": evento.servicios.select_related("servicio"),
         "implementos_evento": evento.implementos_usados.select_related("implemento"),
         "participaciones_trabajador": evento.participaciones.select_related(
-            "trabajador", "feedback"
-        ),
-        "form_servicio": (
-            form_servicio if form_servicio is not None 
-            else DetalleEventoForm()
-        ),
-        "form_implemento": (
-            form_implemento if form_implemento is not None 
-            else UsoImplemtosForm(evento=evento)
+            "trabajador"
         ),
         "form_trabajador": (
             form_trabajador if form_trabajador is not None
@@ -231,122 +257,39 @@ def mostrar_detalle_evento(request, evento, form_servicio=None, form_implemento=
 
     return render(request,"eventos/evento/evento_detail.html", contexto)
 
+def _detalles_evento_solo_lectura(request, pk):
+    evento = get_object_or_404(Evento, pk=pk)
+    messages.info(
+        request,
+        "Los servicios y los implementos de un evento son de solo consulta. "
+        "Puedes gestionar a los trabajadores desde Participantes.",
+    )
+    return redirect("detalle_eventos", pk=evento.pk)
+
+
 @administrador_required
 def agregar_servicio_evento(request, pk):
-    evento = get_object_or_404(Evento, pk=pk)
-
-    if request.method != "POST":
-        return redirect("detalle_eventos", pk=pk)
-
-    form = DetalleEventoForm(request.POST)
-
-    if form.is_valid():
-        servicio = form.cleaned_data["servicio"]
-
-        if DetalleEvento.objects.filter(evento=evento, servicio=servicio).exists():
-            form.add_error("servicio", "Este servicio ya está agregado al evento.")
-        else:
-            detalle = form.save(commit=False)
-            detalle.evento = evento
-            detalle.save()
-
-            messages.success(request, "Servicio agregado al evento.")
-            return redirect("detalle_eventos", pk=pk)
-    return mostrar_detalle_evento(request, evento, form_servicio=form)
-
+    return _detalles_evento_solo_lectura(request, pk)
 
 @administrador_required
 def eliminar_servicio_evento(request, pk, detalle_pk):
-    evento = get_object_or_404(Evento, pk=pk)
-    detalle = get_object_or_404(DetalleEvento, pk=detalle_pk, evento=evento)
-
-    if request.method == "POST":
-        detalle.delete()
-        messages.success(request, "Servicio quitado del evento.")
-        return redirect("detalle_eventos", pk=evento.pk)
-
-    return render(
-        request,
-        "eventos/servicios/servicio_delete.html",
-        {"evento": evento, "detalle": detalle},
-    )
-
+    return _detalles_evento_solo_lectura(request, pk)
 
 @administrador_required
 def editar_servicio_evento(request, pk, detalle_pk):
-    evento = get_object_or_404(Evento, pk=pk)
-    detalle = get_object_or_404(DetalleEvento, pk=detalle_pk, evento=evento)
-
-    if request.method == "POST":
-        form = EditarDetalleEventoForm(
-            request.POST,
-            instance=detalle,
-            evento=evento,
-        )
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Servicio del evento actualizado correctamente.")
-            return redirect("detalle_eventos", pk=evento.pk)
-    else:
-        form = EditarDetalleEventoForm(instance=detalle, evento=evento)
-
-    return render(
-        request,
-        "eventos/servicios/servicio_form.html",
-        {"evento": evento, "detalle": detalle, "form": form},
-    )
+    return _detalles_evento_solo_lectura(request, pk)
 
 @administrador_required
 def agregar_implemento_evento(request, pk):
-    evento = get_object_or_404(Evento, pk=pk)
-
-    if request.method != "POST":
-        return redirect("detalle_eventos", pk=pk)
-    
-    form = UsoImplemtosForm(request.POST, evento=evento)
-
-    if form.is_valid():
-        implemento = form.cleaned_data["implemento"]
-
-        if UsoImplemento.objects.filter(evento=evento,implemento=implemento,).exists():
-            form.add_error("implemento", "Este implemento ya está agregado al evento.")
-        else:
-            uso = form.save(commit=False)
-            uso.evento = evento
-            uso.save()
-            messages.success(request, "Implemento agregado al evento.")
-            return redirect("detalle_eventos", pk=pk)
-    return mostrar_detalle_evento(request,evento,form_implemento=form)
-
+    return _detalles_evento_solo_lectura(request, pk)
 
 @administrador_required
 def editar_uso_implemento(request, pk, uso_pk):
-    evento = get_object_or_404(Evento, pk=pk)
-    uso = get_object_or_404(UsoImplemento, pk=uso_pk, evento=evento)
-
-    if request.method == "POST":
-        form = EditarUsoImplementoForm(request.POST, instance=uso)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Cantidad del implemento actualizada correctamente.")
-            return redirect("detalle_eventos", pk=evento.pk)
-    else:
-        form = EditarUsoImplementoForm(instance=uso)
-
-    return render(request,"eventos/implementos/uso_implemento_form.html",{"evento": evento, "uso": uso, "form": form})
-
+    return _detalles_evento_solo_lectura(request, pk)
 
 @administrador_required
 def eliminar_uso_implemento(request, pk, uso_pk):
-    evento = get_object_or_404(Evento, pk=pk)
-    uso = get_object_or_404(UsoImplemento, pk=uso_pk, evento=evento)
-
-    if request.method == "POST":
-        uso.delete()
-        messages.success(request, "Implemento quitado del evento; su stock quedó disponible.")
-        return redirect("detalle_eventos", pk=evento.pk)
-
-    return render(request,"eventos/implementos/uso_implemento_delete.html",{"evento": evento, "uso": uso})
+    return _detalles_evento_solo_lectura(request, pk)
 
 @administrador_required
 def lista_inventario_implementos(request):
@@ -829,27 +772,6 @@ def eliminar_participacion_trabajador(request, pk, participacion_pk):
         {"evento": evento, "participacion": participacion},
     )
 
-@administrador_required
-def registrar_feedback_trabajador(request, evento_pk, participacion_pk):
-    evento = get_object_or_404(Evento, pk=evento_pk)
-    participacion = get_object_or_404(ParticipacionTrabajador,pk=participacion_pk,evento=evento)
-    if FeedbackTrabajador.objects.filter(participacion=participacion).exists():
-        messages.info(request, "Esta participación ya tiene un feedback.")
-        return redirect("detalle_eventos", pk=evento.pk)
-    if request.method == "POST":
-        form = FeedbackTrabajadorForm(request.POST)
-        if form.is_valid():
-            feedback = form.save(commit=False)
-            feedback.participacion = participacion
-            feedback.evaluado_por = request.user
-            feedback.save()
-            messages.success(request, "Feedback registrado correctamente.")
-            return redirect("detalle_eventos", pk=evento.pk)
-    else:
-        form = FeedbackTrabajadorForm()
-
-    return render(request,"eventos/trabajadores/evento_feedback.html",{"evento": evento,"participacion": participacion,"form": form})
-
 #VISTA DEL TRABAJADOR
 def _es_trabajador(request):
     """Devuelve True si el usuario que inicio sesion tiene el rol Trabajador"""
@@ -1036,11 +958,17 @@ def cuentas_por_cobrar(request):
 
 
 @administrador_required
+@transaction.atomic
 def pagos_evento(request, pk):
-    evento = get_object_or_404(Evento, pk=pk)
+    evento = get_object_or_404(
+        Evento.objects.select_for_update(), pk=pk
+    )
     cuenta = cobros.cuenta_de_evento(evento, timezone.localdate())
 
     if request.method == "POST":
+        # El evento bloqueado serializa los registros de pago y el saldo se
+        # vuelve a calcular dentro de la transacción antes de validar el monto.
+        cuenta = cobros.cuenta_de_evento(evento, timezone.localdate())
         form = PagoEventoForm(request.POST, request.FILES, saldo=cuenta.saldo)
         if cuenta.saldo <= 0:
             messages.error(request, "Este evento no tiene saldo pendiente.")

@@ -8,6 +8,7 @@ urlpatterns = [
     path("eventos/", views.lista_eventos, name="lista_eventos"),
     path("crear/",views.crear_evento, name="crear_eventos"),
     path("resumenes/", views.lista_resumenes_eventos, name="lista_resumenes_eventos"),
+    path("resumenes/<int:pk>/pdf/", views.descargar_informe_evento_pdf, name="descargar_informe_evento_pdf"),
     path("<int:pk>/", views.detalle_evento, name="detalle_eventos"),
     path("<int:pk>/resumen/", views.resumen_evento, name="resumen_evento"),
     path("<int:pk>/editar/", views.editar_evento, name="editar_evento"),
@@ -38,7 +39,6 @@ urlpatterns = [
     path("<int:pk>/agregar-trabajador/",views.agregar_trabajador_evento,name="agregar_trabajador_evento"),
     path("<int:pk>/participaciones/<int:participacion_pk>/editar/", views.editar_participacion_trabajador, name="editar_participacion_trabajador"),
     path("<int:pk>/participaciones/<int:participacion_pk>/eliminar/", views.eliminar_participacion_trabajador, name="eliminar_participacion_trabajador"),
-    path("<int:evento_pk>/participaciones/<int:participacion_pk>/feedback/",views.registrar_feedback_trabajador,name="registrar_feedback_trabajador"),
     #vista del trabajador
     path("trabajador/mis-eventos/", views.mis_eventos_trabajador, name="mis_eventos_trabajador"),
     path("trabajador/eventos/<int:pk>/", views.detalle_evento_trabajador, name="detalle_evento_trabajador"),

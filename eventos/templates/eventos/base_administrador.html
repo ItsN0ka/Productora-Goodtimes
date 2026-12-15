@@ -5,7 +5,7 @@
 {% block clase_contenedor %}admin-main{% endblock %}
 
 {% block estilos %}
-  <link href="{% static 'css/administracion.css' %}?v=5.2" rel="stylesheet">
+  <link href="{% static 'css/administracion.css' %}?v=5.3" rel="stylesheet">
 {% endblock %}
 
 {% block encabezado %}
@@ -71,7 +71,7 @@
             <span class="account-avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
             <div class="admin-account-details">
               <strong>{{ user.get_full_name|default:user.username }}</strong>
-              <a href="{% url 'cerrar_sesion' %}">Cerrar sesión</a>
+              <form method="post" action="{% url 'cerrar_sesion' %}" class="m-0">{% csrf_token %}<button type="submit" class="admin-logout">Cerrar sesión</button></form>
             </div>
           </div>
         </div>

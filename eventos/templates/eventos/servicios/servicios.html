@@ -1,26 +1,18 @@
 <section class="surface detail-panel">
   <h2>Servicios del evento</h2>
+  <p class="event-readonly-note">Los servicios se muestran en modo de consulta.</p>
   <ul class="record-list">
     {% for detalle in servicios_evento %}
       <li>
         <strong>{{ detalle.servicio.nombre }}</strong>
-        <span class="record-meta">Precio acordado ${{ detalle.precio_acordado }}</span>
-        {% if es_administrador %}
-          <div class="button-group record-actions">
-            <a href="{% url 'editar_servicio_evento' evento.pk detalle.pk %}" class="btn btn-outline-primary btn-sm">Editar</a>
-            <a href="{% url 'eliminar_servicio_evento' evento.pk detalle.pk %}" class="btn btn-outline-danger btn-sm">Quitar del evento</a>
-          </div>
+        {% if evento.solicitud_origen %}
+          <span class="record-meta">Servicio solicitado por el cliente · incluido en la cotización</span>
+        {% else %}
+          <span class="record-meta">Precio acordado ${{ detalle.precio_acordado }}</span>
         {% endif %}
       </li>
     {% empty %}
       <li class="empty-state">Todavía no hay servicios asociados.</li>
     {% endfor %}
   </ul>
-  {% if es_administrador %}
-    <form method="post" action="{% url 'agregar_servicio_evento' evento.pk %}" class="inline-form">
-      {% csrf_token %}
-      {{ form_servicio.as_p }}
-      <button type="submit" class="btn btn-primary">Agregar servicio</button>
-    </form>
-  {% endif %}
 </section>

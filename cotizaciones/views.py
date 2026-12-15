@@ -1,17 +1,37 @@
 from collections import Counter
+from functools import wraps
 
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import Http404
+from django.http import Http404, JsonResponse
+from django.core.exceptions import PermissionDenied
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.db import transaction
 from django.core.exceptions import ValidationError
 from decimal import Decimal
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, time
 from eventos.decorators import administrador_required
+from registro.models import Perfil
 from eventos.models import Evento, DetalleEvento, UsoImplemento, Implemento
 from .models import SolicitudCotizacion, Cotizacion, DetalleServicioCotizacion, DetalleImplementoCotizacion
+def cliente_required(view_func):
+    """Permite estas vistas solo a usuarios autenticados con rol Cliente."""
+    @login_required(login_url="iniciar_sesion")
+    @wraps(view_func)
+    def wrapped_view(request, *args, **kwargs):
+        es_cliente = Perfil.objects.filter(
+            user=request.user,
+            rol__nombre="Cliente",
+        ).exists()
+        if not es_cliente:
+            raise PermissionDenied("Esta sección está disponible para clientes.")
+        return view_func(request, *args, **kwargs)
+
+    return wrapped_view
+
+
 from .forms import (
     SolicitudCotizacionForm,
     CotizacionForm,
@@ -45,30 +65,57 @@ def _fecha_disponible(fecha, hora, magnitud, excluir_pk=None):
     return True
 
 
-#COTIZACIONES DEL CLIENTE
-@login_required(login_url="iniciar_sesion")
-def crear_cotizacion(request):
-    form = SolicitudCotizacionForm(request.POST or None)
-    if request.method == 'POST':
-        if form.is_valid():
-            ## que no se pueda poner una fecha pasada a la de hoy
-            if form.cleaned_data['fecha'] < timezone.localdate():
-                messages.error(request, 'La fecha del evento no puede ser anterior a hoy')
-            #que la fecha y hora no choquen con un evento ya aceptado
-            elif not _fecha_disponible(form.cleaned_data['fecha'], form.cleaned_data['hora'], form.cleaned_data['magnitud']):
-                messages.error(request, 'Esa fecha y hora no está disponible para un evento de esa magnitud.')
-            else:
-                #se guarda sin enviar a la bd 
-                cotizacion = form.save(commit=False)
-                cotizacion.cliente = request.user
-                cotizacion.tipo_evento = cotizacion.servicio.nombre
-                cotizacion.save()
-                messages.success(request, 'Cotización enviada correctamente.')
-                return redirect('mis_cotizaciones')
-    #sino se renderiza al formulario de la cotizacion
-    return render(request, 'cotizaciones/cliente/cotizacion_form.html', {'form': form, 'accion': 'Solicitar'})
+HORARIOS_COTIZACION = tuple(time(hour=hora) for hora in range(10, 22, 2))
 
-@login_required(login_url="iniciar_sesion")
+
+@cliente_required
+def horarios_disponibles(request):
+    fecha = parse_date(request.GET.get("fecha", ""))
+    magnitud = request.GET.get("magnitud", "")
+    validas = {codigo for codigo, _ in SolicitudCotizacion.MAGNITUDES}
+    if fecha is None or magnitud not in validas:
+        return JsonResponse({"error": "Fecha o magnitud no válida.", "horarios": []}, status=400)
+
+    horarios = []
+    for hora in HORARIOS_COTIZACION:
+        disponible = (
+            fecha >= timezone.localdate()
+            and (magnitud != "GRA" or hora == time(10, 0))
+            and _fecha_disponible(fecha, hora, magnitud)
+        )
+        horarios.append({"valor": hora.strftime("%H:%M"), "disponible": disponible})
+
+    mensaje = ""
+    if fecha < timezone.localdate():
+        mensaje = "La fecha del evento no puede ser anterior a hoy."
+    return JsonResponse({"horarios": horarios, "mensaje": mensaje})
+
+
+#COTIZACIONES DEL CLIENTE
+@cliente_required
+def crear_cotizacion(request):
+    datos = request.POST if request.method == "POST" else None
+    form = SolicitudCotizacionForm(datos)
+    if request.method == "POST" and form.is_valid():
+        fecha = form.cleaned_data["fecha"]
+        hora = form.cleaned_data["hora"]
+        magnitud = form.cleaned_data["magnitud"]
+        if not _fecha_disponible(fecha, hora, magnitud):
+            form.add_error("hora", "Ese horario acaba de ocuparse. Elige otro bloque disponible.")
+        else:
+            solicitud = form.save(commit=False)
+            solicitud.cliente = request.user
+            solicitud.tipo_evento = solicitud.servicio.nombre
+            solicitud.save()
+            messages.success(request, "Cotización enviada correctamente.")
+            return redirect("mis_cotizaciones")
+    return render(
+        request,
+        "cotizaciones/cliente/cotizacion_form.html",
+        {"form": form, "accion": "Solicitar"},
+    )
+
+@cliente_required
 def mis_cotizaciones(request):
     #el cliente solo ve sus propias cotizaciones
     cotizaciones = SolicitudCotizacion.objects.filter(cliente=request.user).select_related('cotizacion').order_by('-created_at')
@@ -83,7 +130,7 @@ def mis_cotizaciones(request):
         },
     )
 
-@login_required(login_url="iniciar_sesion")
+@cliente_required
 def detalle_cotizacion(request, pk):
     solicitud = get_object_or_404(SolicitudCotizacion, pk=pk, cliente=request.user)
     respuesta = Cotizacion.objects.filter(solicitud=solicitud, estado__in=['ENV', 'ACE', 'REC']).select_related(
@@ -96,12 +143,23 @@ def detalle_cotizacion(request, pk):
     )
 
 
-@login_required(login_url='iniciar_sesion')
+@cliente_required
 @transaction.atomic
 def aceptar_cotizacion(request, pk):
     if request.method != 'POST':
         return redirect('detalle_cotizacion', pk=pk)
 
+    solicitud_sin_bloquear = get_object_or_404(
+        SolicitudCotizacion, pk=pk, cliente=request.user
+    )
+    # Serializa aceptaciones del mismo día en bases de datos que soportan
+    # select_for_update; todas las solicitudes del día se bloquean en orden.
+    list(
+        SolicitudCotizacion.objects.select_for_update()
+        .filter(fecha=solicitud_sin_bloquear.fecha)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
     solicitud = get_object_or_404(
         SolicitudCotizacion.objects.select_for_update(), pk=pk, cliente=request.user
     )
@@ -148,6 +206,15 @@ def aceptar_cotizacion(request, pk):
             evento.full_clean()
             evento.save()
 
+            # El cliente eligió el servicio al solicitar la cotización.
+            # No lleva precio separado: el total cotizado se calcula con implementos.
+            if solicitud.servicio_id:
+                DetalleEvento.objects.get_or_create(
+                    evento=evento,
+                    servicio_id=solicitud.servicio_id,
+                    defaults={"precio_acordado": Decimal("0.00")},
+                )
+
             for linea in lineas_implementos:
                 uso = UsoImplemento(
                     evento=evento,
@@ -171,7 +238,7 @@ def aceptar_cotizacion(request, pk):
     return redirect('detalle_cotizacion', pk=pk)
 
 
-@login_required(login_url="iniciar_sesion")
+@cliente_required
 def rechazar_cotizacion(request, pk):
     #buscar la solicitud solo dentro de las del cliente que inicio sesion
     solicitud = get_object_or_404(SolicitudCotizacion, pk=pk, cliente=request.user)
@@ -191,7 +258,7 @@ def rechazar_cotizacion(request, pk):
     #vuelve al detalle de la cotizacion
     return redirect('detalle_cotizacion', pk=pk)
 
-@login_required(login_url="iniciar_sesion")
+@cliente_required
 def cancelar_solicitud(request, pk):
     #el cliente solo puede cancelar sus propias solicitudes
     solicitud = get_object_or_404(SolicitudCotizacion, pk=pk, cliente=request.user)
@@ -328,6 +395,8 @@ def agregar_implemento_cotizacion(request, pk):
 
 @administrador_required
 def editar_detalle_cotizacion(request, pk, tipo, detalle_pk):
+    if tipo not in ('servicio', 'implemento'):
+        raise Http404
     cotizacion = get_object_or_404(Cotizacion, solicitud_id=pk)
     if tipo == 'servicio':
         modelo, clase_form = DetalleServicioCotizacion, DetalleServicioCotizacionForm

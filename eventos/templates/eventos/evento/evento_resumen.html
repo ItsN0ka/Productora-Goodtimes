@@ -8,7 +8,10 @@
       <a class="back-link" href="{% url 'lista_resumenes_eventos' %}"><span aria-hidden="true">←</span> Resumen de eventos</a>
       <h1>{{ evento.nombre }}</h1>
     </div>
-    <div class="button-group">{% include "eventos/estado.html" with objeto=evento only %}</div>
+    <div class="button-group">
+      {% include "eventos/estado.html" with objeto=evento only %}
+      <a href="{% url 'descargar_informe_evento_pdf' evento.pk %}" class="btn btn-primary">Descargar PDF</a>
+    </div>
   </header>
   <section class="surface detail-panel">
       <h2>Datos del evento</h2>
@@ -19,16 +22,20 @@
         <div><dt>Lugar</dt><dd>{{ evento.lugar }}</dd></div>
         <div><dt>Asistentes</dt><dd>{{ evento.cantidad_asistencia|default_if_none:"Sin dato" }}</dd></div>
         <div><dt>Cliente</dt><dd>{{ solicitud_origen.cliente.username|default:"—" }}</dd></div>
+        <div><dt>RUT del cliente</dt><dd>{{ solicitud_origen.rut_contacto|default:"—" }}</dd></div>
+        <div><dt>Teléfono del cliente</dt><dd>{{ solicitud_origen.telefono_contacto|default:"—" }}</dd></div>
         <div class="fact-wide"><dt>Descripción</dt><dd>{{ evento.descripcion|default:"Sin descripción"|linebreaksbr }}</dd></div>
       </dl>
     </section>
 
   <div class="section-grid">
     <section class="surface detail-panel">
-      <h2>Servicios adicionales</h2>
+      <h2>Servicios del evento</h2>
       <ul class="record-list">
         {% for detalle in servicios_evento %}
-          <li class="record-pair"><strong>{{ detalle.servicio.nombre }}</strong><span>${{ detalle.precio_acordado|floatformat:2 }}</span></li>
+          <li class="record-pair"><strong>{{ detalle.servicio.nombre }}</strong>
+            {% if solicitud_origen %}<span>Incluido en la cotización</span>{% else %}<span>${{ detalle.precio_acordado|floatformat:2 }}</span>{% endif %}
+          </li>
         {% empty %}
           <li class="empty-state">Este evento todavía no tiene servicios.</li>
         {% endfor %}
@@ -59,7 +66,6 @@
         {% for participacion in participaciones_trabajador %}
           <li><strong>{{ participacion.trabajador.username }}</strong><span class="record-meta">{{ participacion.tarea }}</span>
             {% if participacion.observaciones %}<p class="mb-0">{{ participacion.observaciones }}</p>{% endif %}
-            {% if participacion.feedback %}<small class="text-muted">Calificación {{ participacion.feedback.calificacion }}/5</small>{% endif %}
           </li>
         {% empty %}
           <li class="empty-state">Este evento todavía no tiene trabajadores asignados.</li>
@@ -68,3 +74,4 @@
     </section>
   </div>
 {% endblock %}
+

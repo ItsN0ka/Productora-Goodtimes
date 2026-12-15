@@ -4,6 +4,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 
 from .forms import CustomUserCreationForm
 from .models import Perfil
@@ -65,6 +66,7 @@ def registrar_usuario(request):
         form = CustomUserCreationForm()
     return render(request, "registro/registrar_usuario.html", {"form": form, "destino": destino})
 
+@require_POST
 def cerrar_sesion(request):
     logout(request)
     return redirect("iniciar_sesion")
