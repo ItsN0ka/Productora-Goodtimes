@@ -15,7 +15,7 @@ from django.db.models import Sum
 from decimal import Decimal
 from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, cantidad_disponible_para_mantenimiento
 from .models import Evento, DetalleEvento, Implemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, PagoEvento
-from . import cobros, flujo_caja
+from . import cobros, flujo_caja, resumen_anual
 from .forms import (
     EventoForm,
     DetalleEventoForm,
@@ -43,20 +43,34 @@ def inicio(request):
 #Evento
 @administrador_required
 def panel_administrador(request):
+    """Resumen de la productora por año (?anio=AAAA), comparado con el anterior."""
     hoy = timezone.localdate()
-    inicio_mes = hoy.replace(day=1)
-    eventos_mes = Evento.objects.filter(
-        fecha__year=inicio_mes.year, fecha__month=inicio_mes.month,
-    ).exclude(estado=Evento.Estado.CANCELADO).aggregate(
-        total=Count("pk"),
-        realizados=Count("pk", filter=Q(estado=Evento.Estado.REALIZADO)),
+    anios = resumen_anual.anios_disponibles(hoy)
+    anio = resumen_anual.anio_consultado(request, hoy, anios)
+    anio_anterior = anio - 1
+    hay_anterior = anio_anterior in anios
+    en_curso = anio == hoy.year
+
+    # ?comparar=0 oculta las barras del año anterior en el gráfico
+    comparar = hay_anterior and request.GET.get("comparar") != "0"
+    orden = request.GET.get("orden")
+    if orden != resumen_anual.ORDEN_UNIDADES:
+        orden = resumen_anual.ORDEN_EVENTOS
+
+    # El año en curso se compara con el anterior hasta la misma fecha
+    hasta = hoy if en_curso else None
+    totales = resumen_anual.totales(anio, hasta)
+    totales_anterior = resumen_anual.totales(anio_anterior, hasta) if hay_anterior else None
+
+    meses = resumen_anual.eventos_por_mes(anio, comparar)
+    total_eventos_anio = sum(m.eventos for m in meses)
+    ranking, sin_uso = resumen_anual.implementos_mas_usados(
+        anio, total_eventos_anio, orden=orden, comparar=hay_anterior,
     )
+
     proximos = Evento.objects.filter(
         fecha__gte=hoy, estado__in=[Evento.Estado.PENDIENTE, Evento.Estado.CONFIRMADO],
     )
-    recientes = Evento.objects.filter(
-        Q(fecha__lt=hoy) | Q(fecha=hoy, estado=Evento.Estado.REALIZADO),
-    ).order_by("-fecha", "-hora", "-pk")
     solicitudes_por_preparar = SolicitudCotizacion.objects.filter(estado="PEN").filter(
         Q(cotizacion__isnull=True) | Q(cotizacion__estado="BOR"),
     ).count()
@@ -66,10 +80,22 @@ def panel_administrador(request):
         "eventos/evento/panel.html",
         {
             "hoy": hoy,
-            "eventos_mes": eventos_mes,
+            "anios": anios,
+            "anio": anio,
+            "anio_anterior": anio_anterior,
+            "hay_anterior": hay_anterior,
+            "en_curso": en_curso,
+            "comparar": comparar,
+            "orden": orden,
+            "indicadores": resumen_anual.indicadores(totales, totales_anterior),
+            "meses": meses,
+            "total_eventos_anio": total_eventos_anio,
+            "mes_mas_fuerte": resumen_anual.mes_mas_fuerte(meses),
+            "tipos": resumen_anual.eventos_por_tipo(anio, total_eventos_anio),
+            "ranking": ranking,
+            "sin_uso": sin_uso,
             "proximos_eventos": proximos.order_by("fecha", "hora", "pk")[:4],
             "confirmados_proximos": proximos.filter(estado=Evento.Estado.CONFIRMADO).count(),
-            "eventos_recientes": recientes[:5],
             "solicitudes_por_preparar": solicitudes_por_preparar,
         },
     )
@@ -1049,63 +1075,49 @@ MESES = [
 ]
 
 
-def _mes_consultado(request, hoy):
-    """Lee ?mes=AAAA-MM; si no viene o es inválido usa el mes actual."""
-    try:
-        anio, mes = (int(parte) for parte in request.GET.get("mes", "").split("-"))
-        if not 2000 <= anio <= 2100:
-            raise ValueError("año fuera de rango")
-        return date(anio, mes, 1)
-    except (TypeError, ValueError):
-        return hoy.replace(day=1)
+def _anio_flujo(request):
+    """Año pedido en la URL: ?anio=AAAA (o el antiguo ?mes=AAAA-MM)."""
+    return request.GET.get("anio") or request.GET.get("mes", "")
 
 
 @administrador_required
 def trabajadores_flujo_caja(request):
     hoy = timezone.localdate()
-    mes = _mes_consultado(request, hoy)
-    mes_anterior = (mes - timedelta(days=1)).replace(day=1)
-    mes_siguiente = (mes + timedelta(days=31)).replace(day=1)
+    anios = flujo_caja.anios_disponibles(hoy)
+    anio = flujo_caja.anio_consultado(_anio_flujo(request), hoy, anios)
 
-    pendientes, pagados = flujo_caja.pagos_trabajadores(hoy)
+    pendientes, pagados = flujo_caja.pagos_trabajadores(hoy, pagados_recientes=5)
     cuentas = cobros.cuentas_por_cobrar(hoy)
-    pagado_mes, cantidad_pagado_mes = flujo_caja.pagado_en_mes(hoy.year, hoy.month)
-
-    cuentas_mes = [
-        c for c in cuentas
-        if c.vencimiento.year == mes.year and c.vencimiento.month == mes.month
-    ]
-    semanas = flujo_caja.flujo_del_mes(mes.year, mes.month, cuentas, pendientes, hoy)
-    semanas_con_faltante = [s for s in semanas if s.faltante > 0]
+    meses = flujo_caja.flujo_del_anio(anio, cuentas, pendientes, hoy)
+    totales = flujo_caja.totales_del_anio(meses, anio)
+    meses_con_faltante = [m for m in meses if m.faltante > 0]
+    mes_actual = meses[hoy.month - 1] if anio == hoy.year else None
     clientes_vencidos = sorted({
         c.nombre_cliente for c in cuentas
         if c.estado == cobros.VENCIDO and c.cliente is not None
     })
+    ganancias = flujo_caja.ganancia_por_evento(hoy, anio)
 
     return render(
         request,
         "eventos/trabajadores/flujo_caja.html",
         {
             "hoy": hoy,
-            "mes": mes,
-            "nombre_mes": MESES[mes.month - 1],
-            "nombre_mes_actual": MESES[hoy.month - 1],
-            "nombre_mes_anterior": MESES[mes_anterior.month - 1],
-            "nombre_mes_siguiente": MESES[mes_siguiente.month - 1],
-            "mes_anterior": mes_anterior,
-            "mes_siguiente": mes_siguiente,
+            "anios": anios,
+            "anio": anio,
+            "en_curso": anio == hoy.year,
             "pagos": pendientes + pagados,
             "total_por_pagar": sum(p.monto for p in pendientes),
             "cantidad_por_pagar": len(pendientes),
             "atrasados": sum(1 for p in pendientes if p.estado == flujo_caja.ATRASADO),
-            "pagado_mes": pagado_mes,
-            "cantidad_pagado_mes": cantidad_pagado_mes,
-            "por_cobrar_mes": sum(c.saldo for c in cuentas_mes),
-            "eventos_por_cobrar_mes": len(cuentas_mes),
-            "semanas": semanas,
-            "semanas_con_faltante": semanas_con_faltante,
+            "totales": totales,
+            "meses": meses,
+            "mes_actual": mes_actual,
+            "meses_con_faltante": meses_con_faltante,
             "clientes_vencidos": clientes_vencidos,
-            "ganancias": flujo_caja.ganancia_por_evento(hoy),
+            "ganancias": ganancias[:6],
+            "cantidad_ganancias": len(ganancias),
+            "ganancia_anio": sum(g.ganancia for g in ganancias),
             "dias_pago": flujo_caja.DIAS_PAGO_TRABAJADOR,
         },
     )
@@ -1133,15 +1145,12 @@ def marcar_pago_trabajador(request, participacion_pk):
         participacion.save(update_fields=["pagado", "fecha_pago", "pago_registrado_por"])
         nombre = participacion.trabajador.get_full_name() or participacion.trabajador.username
         messages.success(request, f"Pago a {nombre} por {participacion.evento.nombre} registrado.")
-    destino = request.POST.get("mes", "")
-    if re.fullmatch(r"\d{4}-\d{2}", destino):
-        return redirect(f"{reverse('trabajadores_flujo_caja')}?mes={destino}")
-    return redirect("trabajadores_flujo_caja")
+    return _volver_a_flujo(request.POST.get("anio", ""))
 
 
-def _volver_a_flujo(mes):
-    if re.fullmatch(r"\d{4}-\d{2}", mes or ""):
-        return redirect(f"{reverse('trabajadores_flujo_caja')}?mes={mes}")
+def _volver_a_flujo(anio):
+    if re.fullmatch(r"\d{4}", anio or ""):
+        return redirect(f"{reverse('trabajadores_flujo_caja')}?anio={anio}")
     return redirect("trabajadores_flujo_caja")
 
 
@@ -1151,10 +1160,10 @@ def registrar_pago_trabajador(request, participacion_pk):
         ParticipacionTrabajador.objects.select_related("evento", "trabajador"),
         pk=participacion_pk,
     )
-    mes = request.POST.get("mes") or request.GET.get("mes", "")
+    anio = request.POST.get("anio") or request.GET.get("anio", "")
     if participacion.pagado:
         messages.info(request, "Ese pago ya estaba registrado.")
-        return _volver_a_flujo(mes)
+        return _volver_a_flujo(anio)
 
     if request.method == "POST":
         form = PagoTrabajadorForm(request.POST, request.FILES, instance=participacion)
@@ -1168,7 +1177,7 @@ def registrar_pago_trabajador(request, participacion_pk):
                 request,
                 f"Pago de {cobros_formato_clp(pago.monto_pago)} a {nombre} registrado correctamente.",
             )
-            return _volver_a_flujo(mes)
+            return _volver_a_flujo(anio)
     else:
         form = PagoTrabajadorForm(instance=participacion)
 
@@ -1190,7 +1199,7 @@ def registrar_pago_trabajador(request, participacion_pk):
             "pago": pago,
             "participacion": participacion,
             "form": form,
-            "mes": mes if re.fullmatch(r"\d{4}-\d{2}", mes or "") else "",
+            "anio": anio if re.fullmatch(r"\d{4}", anio or "") else "",
             "otros_pendientes": otros_pendientes,
             "dias_pago": flujo_caja.DIAS_PAGO_TRABAJADOR,
         },
