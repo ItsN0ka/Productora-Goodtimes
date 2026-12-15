@@ -1,81 +1,200 @@
 {% extends "eventos/base_administrador.html" %}
+{% load static dinero %}
 
 {% block titulo %}Resumen de administración{% endblock %}
 
+{% block estilos %}
+  {{ block.super }}
+  <link href="{% static 'css/cobros.css' %}?v=1.2" rel="stylesheet">
+  <link href="{% static 'css/resumen.css' %}?v=1.0" rel="stylesheet">
+{% endblock %}
+
 {% block contenido %}
-  <header class="admin-dashboard-heading">
-    <p>Hola, {{ user.first_name|default:user.username }}</p>
-    <h1>Resumen de la productora</h1>
+  {% with sin_comparar=request.GET.comparar %}
+  <header class="admin-dashboard-heading resumen-heading">
+    <div>
+      <p>Hola, {{ user.first_name|default:user.username }}</p>
+      <h1>Resumen de la productora</h1>
+      <p class="resumen-bajada">Vista por año: elige un año para ver sus eventos, ingresos e implementos, y compáralo con el anterior.</p>
+    </div>
+    <nav class="resumen-anios" aria-label="Elegir año">
+      <span class="resumen-anios-etiqueta">Año</span>
+      {% for a in anios %}
+        <a class="cobros-filtro" href="?anio={{ a }}&amp;orden={{ orden }}{% if sin_comparar == '0' %}&amp;comparar=0{% endif %}"
+           {% if a == anio %}aria-current="page"{% endif %}>{{ a }}</a>
+      {% endfor %}
+    </nav>
   </header>
 
-  <dl class="admin-metrics" aria-label="Indicadores de la productora">
-    <div class="admin-metric admin-metric-featured">
-      <dt>Eventos este mes</dt>
-      <dd class="admin-metric-value">{{ eventos_mes.total }}</dd>
-      <dd>{{ hoy|date:"F Y"|capfirst }} · {{ eventos_mes.realizados }} realizados</dd>
-    </div>
-    <div class="admin-metric">
-      <dt>Eventos confirmados por venir</dt>
-      <dd class="admin-metric-value">{{ confirmados_proximos }}</dd>
-      <dd>A partir de hoy</dd>
-    </div>
-    <div class="admin-metric">
-      <dt>Solicitudes por preparar</dt>
-      <dd class="admin-metric-value">{{ solicitudes_por_preparar }}</dd>
-      <dd><a href="{% url 'lista_solicitudes' %}">Ver cotizaciones <span aria-hidden="true">→</span></a></dd>
-    </div>
+  {% if en_curso and hay_anterior %}
+    <p class="resumen-aviso" role="status">
+      {{ anio }} está en curso: las cifras llegan hasta el {{ hoy|date:"d-m-Y" }} y se comparan con {{ anio_anterior }} hasta la misma fecha.
+    </p>
+  {% endif %}
+
+  <dl class="admin-metrics resumen-metrics" aria-label="Indicadores de {{ anio }}">
+    {% for ind in indicadores %}
+      <div class="admin-metric{% if forloop.first %} admin-metric-featured{% endif %}">
+        <dt>{{ ind.titulo }}</dt>
+        <dd class="admin-metric-value">{% if ind.es_dinero %}{{ ind.valor|clp }}{% else %}{{ ind.valor }}{% endif %}</dd>
+        {% if ind.detalle %}<dd>{{ ind.detalle }}</dd>{% endif %}
+        <dd class="resumen-variacion resumen-variacion-{{ ind.tendencia }}">
+          {% if ind.variacion is None %}
+            Sin datos de {{ anio_anterior }} para comparar
+          {% else %}
+            <span aria-hidden="true">{% if ind.variacion >= 0 %}↑{% else %}↓{% endif %}</span>
+            <span class="visually-hidden">{% if ind.variacion >= 0 %}Subió{% else %}Bajó{% endif %}</span>
+            {{ ind.variacion_abs }}% vs {{ anio_anterior }}
+          {% endif %}
+        </dd>
+      </div>
+    {% endfor %}
   </dl>
 
-  <div class="admin-dashboard-grid">
-    <section class="admin-panel" aria-labelledby="eventos-recientes">
+  <div class="resumen-grid">
+    <section class="admin-panel resumen-panel" aria-labelledby="titulo-meses">
       <header class="admin-panel-heading">
         <div>
-          <h2 id="eventos-recientes">Eventos recientes</h2>
-          <p>Últimos eventos por fecha</p>
+          <h2 id="titulo-meses">Eventos por mes · {{ anio }}</h2>
+          <p>
+            {{ total_eventos_anio }} evento{{ total_eventos_anio|pluralize }} en el año
+            {% if mes_mas_fuerte %}· mes más fuerte: {{ mes_mas_fuerte.nombre }} ({{ mes_mas_fuerte.eventos }}){% endif %}
+          </p>
         </div>
-        <a href="{% url 'lista_eventos' %}">Ver todos <span aria-hidden="true">→</span></a>
+        {% if hay_anterior %}
+          <a class="cobros-filtro" aria-pressed="{% if comparar %}true{% else %}false{% endif %}"
+             href="?anio={{ anio }}&amp;orden={{ orden }}{% if comparar %}&amp;comparar=0{% endif %}">
+            {% if comparar %}Ocultar {{ anio_anterior }}{% else %}Comparar con {{ anio_anterior }}{% endif %}
+          </a>
+        {% endif %}
       </header>
 
-      {% if eventos_recientes %}
-        <div class="table-responsive">
-          <table class="table admin-recent-table">
-            <thead>
-              <tr>
-                <th scope="col">Evento</th>
-                <th scope="col">Fecha</th>
-                <th scope="col">Estado</th>
-                <th scope="col"><span class="visually-hidden">Detalle</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for evento in eventos_recientes %}
-                <tr>
-                  <th scope="row">
-                    <strong>{{ evento.nombre }}</strong>
-                    <small>{{ evento.tipo }} · {{ evento.lugar }}</small>
-                  </th>
-                  <td><time datetime="{{ evento.fecha|date:'Y-m-d' }}">{{ evento.fecha|date:"d M Y" }}</time></td>
-                  <td>{% include "eventos/estado.html" with objeto=evento only %}</td>
-                  <td>
-                    <a class="admin-row-link" href="{% url 'detalle_eventos' evento.pk %}"
-                       aria-label="Ver evento {{ evento.nombre }}"><span aria-hidden="true">→</span></a>
-                  </td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      {% else %}
-        <p class="admin-empty">No hay eventos recientes para mostrar.</p>
-      {% endif %}
+      <div class="flujo-leyenda resumen-leyenda">
+        <span><span class="flujo-muestra resumen-muestra-actual" aria-hidden="true"></span>{{ anio }}</span>
+        {% if comparar %}
+          <span><span class="flujo-muestra resumen-muestra-anterior" aria-hidden="true"></span>{{ anio_anterior }}</span>
+        {% endif %}
+      </div>
+
+      <ul class="resumen-grafico" aria-label="Eventos por mes en {{ anio }}{% if comparar %}, comparado con {{ anio_anterior }}{% endif %}">
+        {% for mes in meses %}
+          <li class="resumen-mes">
+            <strong class="resumen-mes-total">{{ mes.eventos }}</strong>
+            <div class="resumen-barras" aria-hidden="true">
+              {% if comparar %}
+                <span class="resumen-barra resumen-barra-anterior" style="height: {{ mes.alto_anterior }}px"
+                      title="{{ mes.nombre|capfirst }} {{ anio_anterior }}: {{ mes.eventos_anterior }} evento{{ mes.eventos_anterior|pluralize }}"></span>
+              {% endif %}
+              <span class="resumen-barra resumen-barra-actual" style="height: {{ mes.alto }}px"
+                    title="{{ mes.nombre|capfirst }} {{ anio }}: {{ mes.eventos }} evento{{ mes.eventos|pluralize }}"></span>
+            </div>
+            <span class="resumen-mes-etiqueta">{{ mes.etiqueta }}</span>
+            <span class="visually-hidden">
+              {{ mes.nombre }}: {{ mes.eventos }} evento{{ mes.eventos|pluralize }}{% if comparar %}; {{ anio_anterior }}: {{ mes.eventos_anterior }}{% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
     </section>
 
+    <section class="admin-panel resumen-panel" aria-labelledby="titulo-tipos">
+      <header class="admin-panel-heading">
+        <div>
+          <h2 id="titulo-tipos">Eventos por tipo</h2>
+          <p>Eventos de {{ anio }} según su tipo</p>
+        </div>
+      </header>
+      {% if tipos %}
+        <ul class="resumen-tipos">
+          {% for tipo in tipos %}
+            <li>
+              <div class="resumen-fila-texto">
+                <span>{{ tipo.nombre }}</span>
+                <strong>{{ tipo.total }} <span class="resumen-tenue">· {{ tipo.porcentaje }}%</span></strong>
+              </div>
+              <div class="resumen-pista" aria-hidden="true"><span style="width: {{ tipo.ancho }}%"></span></div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="admin-empty">No hay eventos registrados en {{ anio }}.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="admin-panel resumen-panel" aria-labelledby="titulo-implementos">
+    <header class="admin-panel-heading">
+      <div>
+        <h2 id="titulo-implementos">Implementos más utilizados · {{ anio }}</h2>
+        <p>En cuántos eventos salió cada implemento y cuántas unidades se usaron en total.</p>
+      </div>
+      <nav class="cobros-filtros" aria-label="Ordenar ranking">
+        <a class="cobros-filtro" href="?anio={{ anio }}&amp;orden=eventos{% if not comparar and hay_anterior %}&amp;comparar=0{% endif %}"
+           {% if orden == "eventos" %}aria-current="page"{% endif %}>Por eventos</a>
+        <a class="cobros-filtro" href="?anio={{ anio }}&amp;orden=unidades{% if not comparar and hay_anterior %}&amp;comparar=0{% endif %}"
+           {% if orden == "unidades" %}aria-current="page"{% endif %}>Por unidades</a>
+      </nav>
+    </header>
+
+    {% if ranking %}
+      <div class="table-responsive">
+        <table class="table admin-recent-table resumen-ranking">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Implemento</th>
+              <th scope="col">{% if orden == "unidades" %}Unidades usadas{% else %}Uso en eventos{% endif %}</th>
+              <th scope="col">Eventos</th>
+              <th scope="col">% de eventos</th>
+              <th scope="col">Unidades</th>
+              <th scope="col">vs {{ anio_anterior }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for uso in ranking %}
+              <tr>
+                <td><span class="resumen-puesto{% if uso.puesto <= 3 %} resumen-puesto-top{% endif %}">{{ uso.puesto }}</span></td>
+                <th scope="row">{{ uso.nombre }}</th>
+                <td><div class="resumen-pista" aria-hidden="true"><span style="width: {{ uso.ancho }}%"></span></div></td>
+                <td><strong>{{ uso.eventos }}</strong></td>
+                <td>{{ uso.porcentaje_eventos }}%</td>
+                <td>{{ uso.unidades }}</td>
+                <td>
+                  {% if not hay_anterior %}
+                    <span class="resumen-tenue">—</span>
+                  {% elif uso.cambio_puesto is None %}
+                    <span class="resumen-cambio">Nuevo</span>
+                  {% elif uso.cambio_puesto > 0 %}
+                    <span class="resumen-cambio resumen-variacion-buena">↑ {{ uso.cambio_puesto_abs }} puesto{{ uso.cambio_puesto_abs|pluralize }}</span>
+                  {% elif uso.cambio_puesto < 0 %}
+                    <span class="resumen-cambio resumen-variacion-mala">↓ {{ uso.cambio_puesto_abs }} puesto{{ uso.cambio_puesto_abs|pluralize }}</span>
+                  {% else %}
+                    <span class="resumen-cambio">Igual</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if sin_uso %}
+        <p class="resumen-aviso resumen-aviso-panel">
+          Sin uso en {{ anio }}: {{ sin_uso|join:", " }}.
+        </p>
+      {% endif %}
+    {% else %}
+      <p class="admin-empty">Ningún implemento se asignó a eventos en {{ anio }}.</p>
+    {% endif %}
+  </section>
+
+  <div class="resumen-grid resumen-grid-pie">
     <section class="admin-panel admin-agenda" aria-labelledby="agenda-titulo">
       <header class="admin-panel-heading">
         <div>
           <h2 id="agenda-titulo">Próximos eventos</h2>
-          <p>Agenda a partir de hoy</p>
+          <p>{{ confirmados_proximos }} confirmado{{ confirmados_proximos|pluralize }} a partir de hoy</p>
         </div>
+        <a href="{% url 'lista_eventos' %}">Ver todos <span aria-hidden="true">→</span></a>
       </header>
       {% if proximos_eventos %}
         <ul class="admin-agenda-list">
@@ -96,16 +215,18 @@
       {% else %}
         <p class="admin-empty">Todavía no hay eventos próximos en la agenda.</p>
       {% endif %}
+    </section>
 
-      <div class="admin-month">
-        <h3 id="avance-mes">Avance de {{ hoy|date:"F" }}</h3>
-        {% if eventos_mes.total %}
-          <progress aria-labelledby="avance-mes" value="{{ eventos_mes.realizados }}" max="{{ eventos_mes.total }}"></progress>
-          <p>{{ eventos_mes.realizados }} de {{ eventos_mes.total }} eventos realizados</p>
-        {% else %}
-          <p>Aún no hay eventos programados para este mes.</p>
-        {% endif %}
-      </div>
+    <section class="admin-panel" aria-labelledby="solicitudes-titulo">
+      <header class="admin-panel-heading">
+        <div>
+          <h2 id="solicitudes-titulo">Solicitudes por preparar</h2>
+          <p>Cotizaciones pendientes de respuesta</p>
+        </div>
+      </header>
+      <p class="resumen-solicitudes"><strong>{{ solicitudes_por_preparar }}</strong>
+        <a href="{% url 'lista_solicitudes' %}">Ver cotizaciones <span aria-hidden="true">→</span></a></p>
     </section>
   </div>
+  {% endwith %}
 {% endblock %}

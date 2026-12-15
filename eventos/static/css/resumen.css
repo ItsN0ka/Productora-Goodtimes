@@ -1,0 +1,124 @@
+/* Resumen anual del panel de administración */
+
+.resumen-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+}
+.resumen-heading .resumen-bajada { margin-top: .4rem; }
+.resumen-anios { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.resumen-anios-etiqueta { margin-right: .15rem; color: var(--muted); font-size: .82rem; }
+.resumen-anios .cobros-filtro { min-height: 2.75rem; padding: 0 1.15rem; font-size: .9rem; }
+
+/* Botones de año, orden y comparar: colores explícitos para el panel */
+.resumen-anios .cobros-filtro,
+.resumen-panel .cobros-filtro {
+  border-color: #dde1d6;
+  background: #fffefa;
+  color: #253a2e;
+}
+.resumen-anios .cobros-filtro:hover,
+.resumen-panel .cobros-filtro:hover { border-color: #305741; color: #244432; }
+.resumen-anios .cobros-filtro[aria-current="page"],
+.resumen-panel .cobros-filtro[aria-current="page"],
+.resumen-panel .cobros-filtro[aria-pressed="true"] {
+  border-color: #305741;
+  background: #305741;
+  color: #fff;
+}
+
+.resumen-aviso {
+  margin: 0 0 1.2rem;
+  padding: .65rem .9rem;
+  border-radius: .65rem;
+  background: #eef3e8;
+  color: #244432;
+  font-size: .88rem;
+}
+.resumen-aviso-panel { margin: .8rem .95rem .6rem; }
+
+.resumen-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.resumen-metrics .admin-metric-value { font-size: clamp(1.5rem, 2.6vw, 2.2rem); }
+.resumen-variacion { margin-top: .35rem !important; font-weight: 700; }
+.resumen-variacion-neutra { font-weight: 400; }
+.resumen-variacion-buena { color: #305741 !important; }
+.resumen-variacion-mala { color: #994d3c !important; }
+.admin-metric-featured .resumen-variacion-buena { color: var(--admin-accent) !important; }
+.admin-metric-featured .resumen-variacion-mala { color: #f2b8a8 !important; }
+
+.resumen-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(16rem, 1fr);
+  align-items: stretch;
+  gap: .9rem;
+  margin-bottom: .9rem;
+}
+.resumen-grid-pie { align-items: start; margin-top: .9rem; }
+.resumen-panel { padding-bottom: 1rem; }
+.resumen-panel .admin-panel-heading { flex-wrap: wrap; align-items: flex-start; }
+
+.resumen-leyenda { margin: 0 .95rem .6rem; }
+.resumen-muestra-actual, .resumen-barra-actual { background: #305741; }
+.resumen-muestra-anterior, .resumen-barra-anterior { background: #c9d3bf; }
+
+.resumen-grafico {
+  display: flex;
+  align-items: flex-end;
+  gap: .35rem;
+  margin: 0 .95rem;
+  padding: 0;
+  border-bottom: 1px solid var(--admin-border);
+  list-style: none;
+}
+.resumen-mes {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: .35rem;
+  min-width: 0;
+}
+.resumen-mes-total { color: var(--ink); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.resumen-barras { display: flex; align-items: flex-end; gap: .2rem; height: 180px; }
+.resumen-barra { display: block; border-radius: .3rem .3rem 0 0; }
+.resumen-barra-actual { width: clamp(.55rem, 1.4vw, 1.15rem); }
+.resumen-barra-anterior { width: clamp(.45rem, 1.1vw, .9rem); }
+.resumen-mes-etiqueta { padding-bottom: .5rem; color: var(--muted); font-size: .76rem; }
+
+.resumen-tipos { display: grid; gap: .9rem; margin: 0 .95rem; padding: 0; list-style: none; }
+.resumen-fila-texto { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .35rem; font-size: .88rem; }
+.resumen-tenue { color: var(--muted); font-weight: 400; }
+
+.resumen-pista { height: .6rem; min-width: 6rem; border-radius: .4rem; background: #eef3e8; }
+.resumen-pista > span { display: block; height: 100%; border-radius: .4rem; background: #305741; }
+
+.resumen-ranking { min-width: 46rem; }
+.resumen-ranking .resumen-pista { width: 100%; }
+.resumen-puesto {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: #eef3e8;
+  color: #244432;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.resumen-puesto-top { background: #305741; color: #fff; }
+.resumen-cambio { font-size: .8rem; font-weight: 700; white-space: nowrap; color: var(--muted); }
+
+.resumen-solicitudes { display: flex; align-items: baseline; gap: .8rem; margin: 0 .95rem .6rem; }
+.resumen-solicitudes strong { font-size: 2.2rem; line-height: 1; }
+
+@media (max-width: 991.98px) {
+  .resumen-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .resumen-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 575.98px) {
+  .resumen-metrics { grid-template-columns: minmax(0, 1fr); }
+  .resumen-grafico { gap: .15rem; margin-inline: .6rem; }
+  .resumen-mes-total { font-size: .7rem; }
+}
