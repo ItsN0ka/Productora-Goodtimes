@@ -1,4 +1,4 @@
-<img width="857" height="760" alt="image" src="https://github.com/user-attachments/assets/ea0ae7fc-71f6-47fc-bd68-87a2211f615c" /># Productora GoodTimes
+# Productora GoodTimes
 
 Aplicación web desarrollada con Django para administrar las cotizaciones y la operación de una productora de eventos. El sistema tiene vistas diferenciadas para clientes, trabajadores y administradores.
 
