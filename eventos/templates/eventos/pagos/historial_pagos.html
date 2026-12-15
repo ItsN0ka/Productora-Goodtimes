@@ -1,0 +1,93 @@
+{% load dinero %}
+<section class="surface data-panel cobros-panel" id="historial-pagos" aria-labelledby="titulo-historial-pagos" tabindex="-1">
+  <div class="cobros-panel-header">
+    <div>
+      <h2 id="titulo-historial-pagos">Historial de pagos</h2>
+      <p class="cobros-meta mt-1 mb-0">El monto suma todos los pagos del evento. La fecha y el responsable corresponden al último pago.</p>
+    </div>
+    <form method="get" action="{% url 'cuentas_por_cobrar' %}#historial-pagos" class="cobros-busqueda" role="search">
+      <input type="hidden" name="filtro" value="{{ filtro }}">
+      <label class="visually-hidden" for="buscar-pago">Buscar por evento o cliente</label>
+      <input class="form-control" type="search" id="buscar-pago" name="buscar_pago"
+             value="{{ buscar_pago }}" placeholder="Evento o cliente">
+      <button class="btn btn-primary" type="submit">Buscar</button>
+      {% if buscar_pago %}
+        <a class="btn btn-outline-secondary" href="?filtro={{ filtro }}#historial-pagos">Limpiar</a>
+      {% endif %}
+    </form>
+  </div>
+
+  {% if historial_pagos %}
+    <div class="table-responsive data-scroll">
+      <table class="table data-table cobros-table cobros-historial">
+        <thead>
+          <tr>
+            <th scope="col">Evento y cliente</th>
+            <th scope="col">Tipo de cliente</th>
+            <th scope="col">Fecha de pago</th>
+            <th scope="col">Total pagado</th>
+            <th scope="col">Registrado por</th>
+            <th scope="col">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pago in historial_pagos %}
+            <tr>
+              <th scope="row">
+                <a href="{% url 'pagos_evento' pago.evento_id %}">{{ pago.evento.nombre }}</a>
+                {% with cliente=pago.evento.solicitud_origen.cliente %}
+                  <small>{% if cliente %}{{ cliente.get_full_name|default:cliente.username }}{% else %}Sin cliente asociado{% endif %}</small>
+                {% endwith %}
+              </th>
+              <td>
+                <span class="mobile-cell-label">Tipo de cliente</span>
+                {% if not pago.evento.solicitud_origen %}
+                  <span class="cobros-meta">Sin clasificar</span>
+                {% elif pago.frecuente %}
+                  <span class="cobros-chip cobros-chip-frecuente">Frecuente</span>
+                {% else %}
+                  <span class="cobros-chip cobros-chip-nuevo">Nuevo</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="mobile-cell-label">Fecha de pago</span>
+                <time datetime="{{ pago.fecha|date:'Y-m-d' }}">{{ pago.fecha|date:"d-m-Y" }}</time>
+              </td>
+              <td>
+                <span class="mobile-cell-label">Total pagado</span>
+                <strong class="cobros-ok text-nowrap">{{ pago.total_pagado|clp }}</strong>
+              </td>
+              <td>
+                <span class="mobile-cell-label">Registrado por</span>
+                <span>{{ pago.registrado_por.get_username|default:"Sin registro" }}</span>
+              </td>
+              <td>
+                <span class="mobile-cell-label">Acción</span>
+                <a class="btn btn-outline-primary btn-sm text-nowrap" href="{% url 'pagos_evento' pago.evento_id %}">
+                  Ver detalle<span class="visually-hidden"> de los pagos de {{ pago.evento.nombre }}</span>
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if historial_pagos.has_other_pages %}
+      <nav class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3" aria-label="Páginas del historial de pagos">
+        <span class="cobros-meta">{{ historial_pagos.start_index }}–{{ historial_pagos.end_index }} de {{ historial_pagos.paginator.count }} eventos</span>
+        <div class="d-flex gap-2">
+          {% if historial_pagos.has_previous %}
+            <a class="btn btn-outline-secondary btn-sm" href="{% querystring pagina_pagos=historial_pagos.previous_page_number %}#historial-pagos">Anterior</a>
+          {% endif %}
+          {% if historial_pagos.has_next %}
+            <a class="btn btn-outline-secondary btn-sm" href="{% querystring pagina_pagos=historial_pagos.next_page_number %}#historial-pagos">Siguiente</a>
+          {% endif %}
+        </div>
+      </nav>
+    {% endif %}
+  {% elif buscar_pago %}
+    <p class="empty-state">No se encontraron pagos para «{{ buscar_pago }}».</p>
+  {% else %}
+    <p class="empty-state">Todavía no hay pagos registrados.</p>
+  {% endif %}
+</section>

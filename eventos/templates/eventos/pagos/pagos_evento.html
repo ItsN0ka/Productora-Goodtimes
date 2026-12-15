@@ -65,7 +65,10 @@
         <p class="cobros-aviso cobros-aviso-ok"><strong>Evento pagado completo.</strong></p>
       {% endif %}
 
-      <h3 class="cobros-subtitulo">Pagos registrados</h3>
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-3">
+        <h3 class="cobros-subtitulo m-0">Pagos registrados</h3>
+        <a href="{% url 'cuentas_por_cobrar' %}#historial-pagos" class="btn btn-outline-primary btn-sm">Historial de pagos</a>
+      </div>
       {% if pagos %}
         <div class="table-responsive">
           <table class="table data-table cobros-table cobros-table-pagos">
