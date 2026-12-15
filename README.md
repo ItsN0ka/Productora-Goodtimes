@@ -1,4 +1,4 @@
-# Productora GoodTimes
+<img width="857" height="760" alt="image" src="https://github.com/user-attachments/assets/ea0ae7fc-71f6-47fc-bd68-87a2211f615c" /># Productora GoodTimes
 
 Aplicación web desarrollada con Django para administrar las cotizaciones y la operación de una productora de eventos. El sistema tiene vistas diferenciadas para clientes, trabajadores y administradores.
 
@@ -157,7 +157,7 @@ Las vistas disponibles dependen del inicio de sesión y del rol asignado al usua
 | --- | --- | --- | --- |
 | Vista estática de la página principal | HU01–HU04 | Johans Toledo / Pablo Díaz | `feature/Jtoledo` |
 | Gestor de cotizaciones | HU05–HU17 | Pablo Díaz / Jarbi Lunas | `feature/pdiaz` / `feature/jluna` |
-| Perfil de clientes y trabajadores | HU31–HU35 | Jarbi Lunas / Pablo Díaz | `feature/jluna` |
+| Perfil de clientes y trabajadores | HU31–HU35 | Jarbi Lunas / Pablo Díaz | `feature/jluna` / `feature/pdiaz` |
 | Historial y panel de administración | HU18–HU40 | Johans Toledo / Pablo Díaz | `feature/Jtoledo` / `feature/pdiaz` |
 
 ## Tecnologías
