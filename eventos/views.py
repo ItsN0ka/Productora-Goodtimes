@@ -14,14 +14,9 @@ from django.db import transaction
 from django.db.models import ProtectedError, Count, F, Q, Sum, Value, Window
 from django.db.models.functions import Concat, RowNumber
 from decimal import Decimal
-<<<<<<< HEAD
-from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, cantidad_disponible_para_mantenimiento
-from .models import Evento, DetalleEvento, Implemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, FeedbackTrabajador, PagoEvento
 from . import cobros, flujo_caja, resumen_anual
-=======
 from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, cantidad_disponible_para_mantenimiento, PagoEvento
 from . import cobros, flujo_caja
->>>>>>> 3b9217b218a012ae0ed03c45ecf52a556ac15c82
 from .forms import (
     EventoForm,
     ImplementoInventarioForm,
