@@ -222,3 +222,82 @@
   .flujo-barras { gap: .2rem; height: 140px; }
   .flujo-monto { font-size: .68rem; }
 }
+
+/* Flujo de caja por año */
+.flujo-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; }
+.flujo-anios { align-items: center; }
+.flujo-anios-etiqueta { margin-right: .15rem; color: var(--muted); font-size: .82rem; }
+.flujo-anios .cobros-filtro { min-height: 2.75rem; padding: 0 1.15rem; font-size: .9rem; }
+.flujo-anios .cobros-filtro[aria-current="page"] { border-color: #305741; background: #305741; color: #fff; }
+
+.flujo-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.flujo-metrics .admin-metric-value { font-size: clamp(1.45rem, 2.4vw, 2.1rem); }
+
+.flujo-muestra-cobrado, .flujo-tramo-cobrado { background: #3f6b33; }
+.flujo-muestra-cobrar, .flujo-tramo-cobrar { background: #b9d1ab; }
+.flujo-muestra-pagado, .flujo-tramo-pagado { background: #994d3c; }
+.flujo-muestra-pagar, .flujo-tramo-pagar { background: #e3b3a5; }
+
+.flujo-grafico-anual { gap: .35rem; margin-bottom: 1rem; }
+.flujo-mes {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: .35rem;
+  min-width: 0;
+  padding: 0 0 .4rem;
+  border-radius: .5rem;
+}
+.flujo-mes strong { color: var(--muted); font-size: .76rem; font-weight: 600; }
+.flujo-mes-actual { background: #eef3e8; }
+.flujo-mes-actual strong { color: var(--ink); }
+.flujo-mes .flujo-barras { gap: .15rem; }
+.flujo-columna { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+.flujo-tramo { display: block; width: clamp(.45rem, 1.2vw, 1.05rem); }
+.flujo-columna .flujo-tramo:first-child { border-radius: .3rem .3rem 0 0; }
+
+.flujo-meses-table { min-width: 40rem; margin-top: 1rem; }
+.flujo-fila-actual > * { background: #f4f8ef !important; }
+.flujo-grid-anual { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); margin-top: 1rem; gap: 1rem; }
+.flujo-ganancia-total { color: var(--ink); font-size: .9rem; }
+
+@media (max-width: 991px) {
+  .flujo-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .flujo-metrics { grid-template-columns: minmax(0, 1fr); }
+  .flujo-grafico-anual { gap: .1rem; }
+}
+
+/* Flujo de caja compacto */
+.flujo-heading { margin-bottom: 1rem; }
+.flujo-metrics { gap: .75rem; margin-bottom: 1rem; }
+.flujo-metrics .admin-metric { min-height: 0; padding: .85rem 1rem; }
+.flujo-metrics .admin-metric-value { margin: .35rem 0 .2rem; font-size: clamp(1.3rem, 2vw, 1.75rem); }
+.flujo-compacto { padding: 1rem 1.1rem; }
+.flujo-compacto .cobros-panel-header { margin-bottom: .6rem; }
+.flujo-compacto .cobros-panel-header h2 { font-size: 1.05rem; }
+.flujo-compacto .cobros-panel-header > span { font-size: .8rem; }
+.flujo-compacto .cobros-table thead th { padding: .5rem .6rem; }
+.flujo-compacto .cobros-table tbody th,
+.flujo-compacto .cobros-table tbody td { padding: .45rem .6rem; font-size: .85rem; }
+.flujo-compacto .cobros-table .btn-sm { padding: .15rem .55rem; }
+.flujo-compacto .cobros-aviso { margin-top: .5rem; padding: .45rem .75rem; font-size: .82rem; }
+.flujo-compacto .flujo-leyenda { margin: -.25rem 0 .5rem; }
+.flujo-compacto .flujo-barras { height: 130px; }
+.flujo-ganancia-table { min-width: 0; }
+.flujo-meses-table { min-width: 32rem; margin-top: .5rem; }
+.flujo-detalle { margin-top: .6rem; }
+.flujo-detalle summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  color: var(--pine-dark);
+  font-size: .85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (max-width: 1199px) {
+  .flujo-grid-anual { grid-template-columns: minmax(0, 1fr); }
+}

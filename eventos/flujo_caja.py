@@ -1,24 +1,29 @@
-"""Pago a trabajadores y flujo de caja.
+"""Pago a trabajadores y flujo de caja por año.
 
 Reglas usadas:
 - A cada trabajador se le paga DIAS_PAGO_TRABAJADOR días después del evento,
   aunque el cliente todavía no haya pagado.
-- Por cobrar de una semana: saldo de los eventos cuyo vencimiento cae en esa
-  semana (ver cobros.py para el cálculo del vencimiento).
-- Por pagar de una semana: pagos a trabajadores pendientes cuya fecha
-  programada cae en esa semana. En el mes actual, los atrasados se suman a
-  la semana de hoy.
+- Cada mes del año muestra lo que ya ocurrió y lo que se espera:
+  - Cobrado: pagos de clientes (PagoEvento) registrados en el mes.
+  - Por cobrar: saldo de los eventos cuyo vencimiento cae en el mes
+    (ver cobros.py para el cálculo del vencimiento).
+  - Pagado: pagos a trabajadores hechos en el mes.
+  - Por pagar: pagos a trabajadores pendientes cuya fecha programada cae
+    en el mes.
+- Lo vencido (saldos de clientes y pagos a trabajadores atrasados) se suma
+  al mes actual: sigue siendo plata que hay que cobrar o pagar ahora,
+  aunque su fecha ya haya pasado. Por eso solo aparece al mirar el año en curso.
 - Ganancia de un evento: lo cobrado al cliente menos lo acordado con los
   trabajadores.
 """
-import calendar
 from dataclasses import dataclass
 from datetime import date, timedelta
 
 from django.db.models import F, Sum
+from django.db.models.functions import ExtractMonth
 
 from . import cobros
-from .models import Evento, ParticipacionTrabajador
+from .models import Evento, PagoEvento, ParticipacionTrabajador
 
 DIAS_PAGO_TRABAJADOR = 7
 
@@ -31,6 +36,13 @@ ETIQUETAS_ESTADO = {
     PENDIENTE: "Pendiente",
     ATRASADO: "Atrasado",
 }
+
+MESES = [
+    "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+    "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+]
+MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+ALTO_MAXIMO_BARRA = 120  # px (la barra mide 130 px de alto)
 
 
 def fecha_programada(evento):
@@ -103,88 +115,152 @@ def pagos_trabajadores(hoy, pagados_recientes=10):
     return pendientes, pagados
 
 
-def pagado_en_mes(anio, mes):
-    datos = ParticipacionTrabajador.objects.filter(
-        pagado=True, fecha_pago__year=anio, fecha_pago__month=mes,
-    )
-    return datos.aggregate(total=Sum("monto_pago"))["total"] or 0, datos.count()
+def anios_disponibles(hoy):
+    """Años con eventos o pagos registrados, del más reciente al más antiguo.
+
+    Siempre incluye el año actual.
+    """
+    anios = {d.year for d in Evento.objects.dates("fecha", "year")}
+    anios |= {d.year for d in PagoEvento.objects.dates("fecha", "year")}
+    anios.add(hoy.year)
+    return sorted(anios, reverse=True)
+
+
+def anio_consultado(valor, hoy, disponibles):
+    """Interpreta ?anio=AAAA (o el antiguo ?mes=AAAA-MM); por defecto, el año actual."""
+    try:
+        anio = int((valor or "").split("-")[0])
+    except ValueError:
+        return hoy.year
+    return anio if anio in disponibles else hoy.year
 
 
 @dataclass
-class SemanaFlujo:
-    inicio: date
-    fin: date
+class MesFlujo:
+    numero: int
+    anio: int
+    cobrado: int = 0
     por_cobrar: int = 0
+    pagado: int = 0
     por_pagar: int = 0
     atrasado: int = 0  # parte de por_pagar que viene de pagos ya atrasados
-    alto_cobrar: int = 0
-    alto_pagar: int = 0
+    vencido: int = 0  # parte de por_cobrar que viene de saldos ya vencidos
+    es_actual: bool = False
+    es_futuro: bool = False
+    alto_cobrado: int = 0
+    alto_por_cobrar: int = 0
+    alto_pagado: int = 0
+    alto_por_pagar: int = 0
+
+    @property
+    def nombre(self):
+        return MESES[self.numero - 1]
 
     @property
     def etiqueta(self):
-        return f"{self.inicio.day}–{self.fin.day}"
+        return MESES_CORTOS[self.numero - 1]
 
     @property
-    def diferencia(self):
-        return self.por_cobrar - self.por_pagar
+    def entradas(self):
+        return self.cobrado + self.por_cobrar
+
+    @property
+    def salidas(self):
+        return self.pagado + self.por_pagar
+
+    @property
+    def saldo(self):
+        return self.entradas - self.salidas
 
     @property
     def faltante(self):
-        return max(0, self.por_pagar - self.por_cobrar)
+        """Lo que falta para cubrir los pagos del mes (solo mes actual y futuros)."""
+        if not (self.es_actual or self.es_futuro):
+            return 0
+        return max(0, self.salidas - self.entradas)
+
+    @property
+    def tiene_movimiento(self):
+        return bool(self.entradas or self.salidas)
 
 
-def semanas_del_mes(anio, mes):
-    """Tramos 1–7, 8–14, 15–21, 22–28 y, si existe, 29–fin de mes."""
-    ultimo_dia = calendar.monthrange(anio, mes)[1]
-    semanas = []
-    dia = 1
-    while dia <= ultimo_dia:
-        fin = min(dia + 6, ultimo_dia)
-        if ultimo_dia - fin < 3 and fin != ultimo_dia:
-            fin = ultimo_dia  # evita una "semana" de 1 a 2 días al final
-        semanas.append(SemanaFlujo(date(anio, mes, dia), date(anio, mes, fin)))
-        dia = fin + 1
-    return semanas
+def _sumas_por_mes(queryset, campo_fecha, campo_monto):
+    filas = (
+        queryset.annotate(mes=ExtractMonth(campo_fecha))
+        .values("mes")
+        .annotate(total=Sum(campo_monto))
+    )
+    return {f["mes"]: int(f["total"] or 0) for f in filas}
 
 
-def flujo_del_mes(anio, mes, cuentas, pendientes, hoy=None, alto_maximo=180):
-    """Por cobrar y por pagar de cada semana del mes.
+def _altos(valores, mayor):
+    """Alto en px de cada tramo; mínimo 3 px para que se vea si hay monto."""
+    return [max(3, round(v * ALTO_MAXIMO_BARRA / mayor)) if v else 0 for v in valores]
 
-    Si el mes es el actual, los pagos a trabajadores ya atrasados se suman a
-    la semana de hoy: siguen siendo plata que hay que pagar ahora, aunque su
-    fecha haya pasado (incluso si era de un mes anterior).
-    """
-    semanas = semanas_del_mes(anio, mes)
-    es_mes_actual = hoy is not None and (hoy.year, hoy.month) == (anio, mes)
 
-    def semana_de(fecha):
-        for semana in semanas:
-            if semana.inicio <= fecha <= semana.fin:
-                return semana
-        return None
+def flujo_del_anio(anio, cuentas, pendientes, hoy):
+    """Cobrado, por cobrar, pagado y por pagar de cada mes del año."""
+    meses = [MesFlujo(m, anio) for m in range(1, 13)]
+    for mes in meses:
+        mes.es_actual = (anio, mes.numero) == (hoy.year, hoy.month)
+        mes.es_futuro = (anio, mes.numero) > (hoy.year, hoy.month)
+    es_anio_actual = anio == hoy.year
+    mes_hoy = meses[hoy.month - 1] if es_anio_actual else None
+
+    cobrado = _sumas_por_mes(PagoEvento.objects.filter(fecha__year=anio), "fecha", "monto")
+    pagado = _sumas_por_mes(
+        ParticipacionTrabajador.objects.filter(pagado=True, fecha_pago__year=anio),
+        "fecha_pago", "monto_pago",
+    )
+    for mes in meses:
+        mes.cobrado = cobrado.get(mes.numero, 0)
+        mes.pagado = pagado.get(mes.numero, 0)
 
     for cuenta in cuentas:
-        semana = semana_de(cuenta.vencimiento)
-        if semana:
-            semana.por_cobrar += cuenta.saldo
-    for pago in pendientes:
-        atrasado = es_mes_actual and pago.fecha_programada < hoy
-        semana = semana_de(hoy if atrasado else pago.fecha_programada)
-        if semana:
-            semana.por_pagar += pago.monto
-            if atrasado:
-                semana.atrasado += pago.monto
+        if cuenta.vencimiento < hoy:
+            # Saldo vencido: se espera cobrarlo ahora, en el mes actual
+            if mes_hoy:
+                mes_hoy.por_cobrar += cuenta.saldo
+                mes_hoy.vencido += cuenta.saldo
+        elif cuenta.vencimiento.year == anio:
+            meses[cuenta.vencimiento.month - 1].por_cobrar += cuenta.saldo
 
-    mayor = max([s.por_cobrar for s in semanas] + [s.por_pagar for s in semanas] + [1])
-    for semana in semanas:
-        # Alto en px de cada barra; mínimo 4 px para que se vea si hay monto
-        semana.alto_cobrar = round(semana.por_cobrar * alto_maximo / mayor) if semana.por_cobrar else 0
-        semana.alto_pagar = round(semana.por_pagar * alto_maximo / mayor) if semana.por_pagar else 0
-        if semana.por_cobrar:
-            semana.alto_cobrar = max(4, semana.alto_cobrar)
-        if semana.por_pagar:
-            semana.alto_pagar = max(4, semana.alto_pagar)
-    return semanas
+    for pago in pendientes:
+        if pago.fecha_programada < hoy:
+            if mes_hoy:
+                mes_hoy.por_pagar += pago.monto
+                mes_hoy.atrasado += pago.monto
+        elif pago.fecha_programada.year == anio:
+            meses[pago.fecha_programada.month - 1].por_pagar += pago.monto
+
+    mayor = max([m.entradas for m in meses] + [m.salidas for m in meses] + [1])
+    for mes in meses:
+        mes.alto_cobrado, mes.alto_por_cobrar = _altos([mes.cobrado, mes.por_cobrar], mayor)
+        mes.alto_pagado, mes.alto_por_pagar = _altos([mes.pagado, mes.por_pagar], mayor)
+    return meses
+
+
+@dataclass
+class TotalesAnio:
+    cobrado: int
+    pagado: int
+    cantidad_pagos: int
+    por_cobrar: int
+
+    @property
+    def saldo(self):
+        return self.cobrado - self.pagado
+
+
+def totales_del_anio(meses, anio):
+    return TotalesAnio(
+        cobrado=sum(m.cobrado for m in meses),
+        pagado=sum(m.pagado for m in meses),
+        cantidad_pagos=ParticipacionTrabajador.objects.filter(
+            pagado=True, fecha_pago__year=anio,
+        ).count(),
+        por_cobrar=sum(m.por_cobrar for m in meses),
+    )
 
 
 @dataclass
@@ -203,15 +279,14 @@ class GananciaEvento:
         return max(0, self.total - self.cobrado)
 
 
-def ganancia_por_evento(hoy, limite=8):
-    """Eventos ya realizados (o con fecha pasada), del más reciente al más antiguo."""
-    eventos = (
+def ganancia_por_evento(hoy, anio):
+    """Eventos del año ya realizados (o con fecha pasada), del más reciente al más antiguo."""
+    eventos = list(
         Evento.objects.exclude(estado=Evento.Estado.CANCELADO)
-        .filter(fecha__lte=hoy)
+        .filter(fecha__year=anio, fecha__lte=hoy)
         .prefetch_related("pagos", "servicios")
-        .order_by("-fecha", "-pk")[:limite]
+        .order_by("-fecha", "-pk")
     )
-    eventos = list(eventos)
     trabajadores = dict(
         ParticipacionTrabajador.objects.filter(evento__in=eventos)
         .values("evento_id")
