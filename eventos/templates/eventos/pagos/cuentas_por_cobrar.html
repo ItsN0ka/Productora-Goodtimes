@@ -5,7 +5,7 @@
 
 {% block estilos %}
   {{ block.super }}
-  <link href="{% static 'css/cobros.css' %}?v=1.0" rel="stylesheet">
+  <link href="{% static 'css/cobros.css' %}?v=1.1" rel="stylesheet">
 {% endblock %}
 
 {% block contenido %}
@@ -15,7 +15,10 @@
     <h1>Cuentas por cobrar</h1>
     <p>Ordenadas por días de atraso.</p>
   </div>
-  <a href="?filtro={{ filtro }}&amp;exportar=excel" class="btn btn-soft cobros-exportar">Exportar a Excel</a>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="#historial-pagos" class="btn btn-primary">Historial de pagos</a>
+    <a href="?filtro={{ filtro }}&amp;exportar=excel" class="btn btn-soft cobros-exportar">Exportar a Excel</a>
+  </div>
 </header>
 
 <dl class="admin-metrics cobros-metrics" aria-label="Resumen de cuentas por cobrar">
@@ -85,7 +88,7 @@
     <h2 id="titulo-cuentas">Cuentas por cobrar</h2>
     <nav class="cobros-filtros" aria-label="Filtrar cuentas">
       {% for clave, etiqueta in filtros.items %}
-        <a href="?filtro={{ clave }}" class="cobros-filtro"
+        <a href="{% querystring filtro=clave %}" class="cobros-filtro"
            {% if filtro == clave %}aria-current="page"{% endif %}>{{ etiqueta }}</a>
       {% endfor %}
     </nav>
@@ -149,4 +152,6 @@
     </p>
   {% endfor %}
 </section>
+
+{% include "eventos/pagos/historial_pagos.html" %}
 {% endblock %}

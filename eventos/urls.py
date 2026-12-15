@@ -31,6 +31,7 @@ urlpatterns = [
     #cuentas por cobrar y pagos de clientes
     path("pagos/cuentas-por-cobrar/", views.cuentas_por_cobrar, name="cuentas_por_cobrar"),
     path("<int:pk>/pagos/", views.pagos_evento, name="pagos_evento"),
+    path("pagos/<int:pk>/comprobante/", views.descargar_comprobante_evento, name="descargar_comprobante_evento"),
     #trabajadores y flujo de caja
     path("trabajadores/flujo-caja/", views.trabajadores_flujo_caja, name="trabajadores_flujo_caja"),
     path("trabajadores/pagos/<int:participacion_pk>/pagar/", views.marcar_pago_trabajador, name="marcar_pago_trabajador"),

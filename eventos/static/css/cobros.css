@@ -148,6 +148,19 @@
   .cobros-exportar { align-self: flex-start; }
 }
 
+/* Historial de pagos de clientes */
+#historial-pagos { scroll-margin-top: 5rem; }
+.cobros-busqueda { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cobros-busqueda input[type="search"] { flex: 1 1 12rem; min-width: 0; }
+.cobros-historial tbody th a { color: var(--pine-dark); text-underline-offset: .2em; }
+.cobros-historial tbody :is(th, td) { overflow-wrap: anywhere; }
+.cobros-historial strong { font-variant-numeric: tabular-nums; }
+@media (max-width: 767.98px) {
+  .cobros-historial { min-width: 0; }
+  .cobros-busqueda { width: 100%; }
+  .cobros-historial .btn { justify-self: start; }
+}
+
 /* Trabajadores y flujo de caja */
 .flujo-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .flujo-estado-pagado { background: var(--sage); color: var(--pine-dark); }
