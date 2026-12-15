@@ -98,10 +98,26 @@ def _clientes_frecuentes(solicitudes):
     return primeras
 
 
+def _es_frecuente(solicitud, fecha_evento, primeras_realizadas):
+    primera = primeras_realizadas.get(solicitud.cliente_id) if solicitud else None
+    return primera is not None and primera < fecha_evento
+
+
+def clasificar_clientes_historial(pagos):
+    """Clasifica los eventos de la página con una sola consulta de antecedentes."""
+    solicitudes = {
+        pago.evento_id: getattr(pago.evento, "solicitud_origen", None)
+        for pago in pagos
+    }
+    primeras = _clientes_frecuentes(s for s in solicitudes.values() if s is not None)
+    for pago in pagos:
+        solicitud = solicitudes[pago.evento_id]
+        pago.frecuente = _es_frecuente(solicitud, pago.evento.fecha, primeras)
+
+
 def construir_cuenta(evento, solicitud, primeras_realizadas, hoy):
     cliente = solicitud.cliente if solicitud else None
-    primera = primeras_realizadas.get(cliente.pk) if cliente else None
-    frecuente = primera is not None and primera < evento.fecha
+    frecuente = _es_frecuente(solicitud, evento.fecha, primeras_realizadas)
     vencimiento = evento.fecha
     if frecuente:
         vencimiento = evento.fecha + timedelta(days=DIAS_CREDITO_FRECUENTE)

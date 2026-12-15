@@ -2,7 +2,8 @@ import csv
 import re
 from datetime import date, time, timedelta
 
-from django.http import FileResponse, HttpResponse
+from django.core.paginator import Paginator
+from django.http import FileResponse, Http404, HttpResponse
 from django.urls import reverse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
@@ -10,7 +11,8 @@ from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.db import transaction
-from django.db.models import ProtectedError, Count, Q, Sum
+from django.db.models import ProtectedError, Count, F, Q, Sum, Value, Window
+from django.db.models.functions import Concat, RowNumber
 from decimal import Decimal
 from .models import Evento, DetalleEvento, Implemento, HistorialMantenimientoImplemento, MovimientoInventario, UsoImplemento, ParticipacionTrabajador, cantidad_disponible_para_mantenimiento, PagoEvento
 from . import cobros, flujo_caja
@@ -880,6 +882,36 @@ def cuentas_por_cobrar(request):
     if request.GET.get("exportar") == "csv":
         return _exportar_cuentas_csv(visibles, hoy)
 
+    # El historial incluye los pagos de eventos que ya quedaron sin saldo.
+    busqueda = request.GET.get("buscar_pago", "").strip()
+    # Sumar todos los abonos y conservar la fecha y el usuario del pago más reciente.
+    pagos = (
+        PagoEvento.objects.select_related("evento__solicitud_origen__cliente", "registrado_por")
+        .annotate(
+            total_pagado=Window(Sum("monto"), partition_by="evento_id"),
+            posicion=Window(
+                RowNumber(),
+                partition_by="evento_id",
+                order_by=[F("fecha").desc(), F("pk").desc()],
+            ),
+        )
+        .filter(posicion=1)
+        .order_by("-fecha", "-pk")
+    )
+    if busqueda:
+        pagos = pagos.alias(
+            nombre_cliente=Concat(
+                "evento__solicitud_origen__cliente__first_name", Value(" "),
+                "evento__solicitud_origen__cliente__last_name",
+            )
+        ).filter(
+            Q(evento__nombre__icontains=busqueda)
+            | Q(evento__solicitud_origen__cliente__username__icontains=busqueda)
+            | Q(nombre_cliente__icontains=busqueda)
+        )
+    historial = Paginator(pagos, 10).get_page(request.GET.get("pagina_pagos"))
+    cobros.clasificar_clientes_historial(historial.object_list)
+
     vencidas = [c for c in todas if c.estado == cobros.VENCIDO]
     por_vencer = [c for c in todas if c.estado == cobros.POR_VENCER]
     fin_semana = hoy + timedelta(days=6)
@@ -906,6 +938,8 @@ def cuentas_por_cobrar(request):
         {
             "hoy": hoy,
             "cuentas": visibles,
+            "historial_pagos": historial,
+            "buscar_pago": busqueda,
             "filtro": filtro,
             "filtros": FILTROS_COBROS,
             "total_por_cobrar": sum(c.saldo for c in todas),
@@ -923,6 +957,18 @@ def cuentas_por_cobrar(request):
             "dias_credito": cobros.DIAS_CREDITO_FRECUENTE,
         },
     )
+
+
+@administrador_required
+def descargar_comprobante_evento(request, pk):
+    pago = get_object_or_404(PagoEvento, pk=pk)
+    if not pago.comprobante:
+        raise Http404("Este pago no tiene comprobante.")
+    try:
+        archivo = pago.comprobante.open("rb")
+    except FileNotFoundError as error:
+        raise Http404("El archivo del comprobante ya no está disponible.") from error
+    return FileResponse(archivo, as_attachment=True)
 
 
 @administrador_required
