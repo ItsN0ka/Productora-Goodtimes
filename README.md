@@ -150,7 +150,6 @@ Las vistas disponibles dependen del inicio de sesión y del rol asignado al usua
 - **HU39:** El administrador puede registrar y consultar pagos de eventos.
 - **HU40:** El administrador puede consultar las cuentas por cobrar.
 
-> La historia de cuentas por cobrar aparecía con el identificador HU39 duplicado en el registro anterior; aquí se identifica como HU40 para mantener la secuencia.
 
 ## Distribución de trabajo registrada
 
